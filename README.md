@@ -128,8 +128,36 @@ Use VS Code-style JSONC with version `2.0.0`. Shell and process tasks support co
 
 - The default working directory is your home. Absolute `options.cwd` values work as written. Relative ones are resolved from your home. Where VS Code restricts terminals in empty windows to the VS Code home directory, open a folder before using a different working directory.
 - `${workspaceFolder}` and `${workspaceFolderBasename}` require a single local folder. In a multi-root window, use a unique folder name such as `${workspaceFolder:repo-a}`. For an empty window, use `${userHome}` or an absolute path. The file also supports `${env:NAME}` and `${pathSeparator}`.
-- Global tasks run when explicitly started in a trusted window. Named problem matchers require a single local workspace folder because VS Code may resolve their paths against it. Compound dependencies, inline problem matchers, and editor-, command- and input-dependent variables are unavailable.
+- Global tasks run when explicitly started in a trusted window. Named problem matchers require a single local workspace folder because VS Code may resolve their paths against it. Compound dependencies, inline problem matchers, and editor- and command-dependent variables are unavailable.
 - **Tasks: Open User Tasks** is VS Code's own user-task command and uses a separate file. **Tasks: Toggle external task providers** controls those and other external providers. Tasks Sidebar global tasks remain visible with that setting off.
+
+Use `${input:id}` in a global shell or process task and define that ID in the file’s top-level `inputs` array. VS Code prompts once per referenced ID on each launch. Canceling a prompt cancels the launch. Process arguments remain separate, including paths with spaces. For shell tasks, pass values in `args` and use VS Code shell quoting objects as needed.
+
+```jsonc
+{
+  "version": "2.0.0",
+  "inputs": [
+    { "id": "dump", "type": "promptString", "description": "Path to the dump", "default": "C:\\My Dumps\\export.zip" },
+    {
+      "id": "format",
+      "type": "pickString",
+      "description": "Dump format",
+      "options": ["zip", { "label": "Oracle dump", "value": "dmp" }],
+      "default": "zip"
+    }
+  ],
+  "tasks": [
+    {
+      "label": "Show dump selection",
+      "type": "process",
+      "command": "node",
+      "args": ["-e", "console.log(process.argv.slice(1))", "${input:dump}", "${input:format}"]
+    }
+  ]
+}
+```
+
+Missing, duplicate, or invalid referenced inputs prevent launch. Pick defaults match an option’s value. Inputs of type `command` are unsupported.
 
 The fixed `tasksidebar` folder has no version suffix or extension manifest. Tasks Sidebar never removes it as part of installation, update or uninstall. VS Code manages the enclosing `extensions` directory. Keep a backup if you use cleanup tools or routinely replace that directory.
 

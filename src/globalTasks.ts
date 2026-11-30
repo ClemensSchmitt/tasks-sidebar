@@ -27,6 +27,7 @@ export type GlobalTask = {
   detail?: string;
   isBackground: boolean;
   tags: string[];
+  inputs?: unknown;
 };
 
 export function globalTaskPath(home: string, platform: Platform): string {
@@ -128,6 +129,7 @@ export function parseGlobalTasks(text: string, platform: Platform): { tasks: Glo
   for (const [index, value] of file.tasks.entries()) {
     try {
       const task = parseEntry(record(value), platform, index);
+      task.inputs = file.inputs;
       const earlier = tasks.get(task.label);
       if (earlier && earlier.fingerprint !== task.fingerprint) {
         ambiguous.add(task.label);
@@ -141,11 +143,82 @@ export function parseGlobalTasks(text: string, platform: Platform): { tasks: Glo
   return { tasks: [...tasks.values()].filter(task => !ambiguous.has(task.label)), problems };
 }
 
+type PromptInput = { type: 'promptString'; description: string; default?: string; password?: boolean };
+type PickOption = { label: string; value: string };
+type PickInput = { type: 'pickString'; description: string; default?: string; options: PickOption[] };
+type GlobalInput = PromptInput | PickInput;
+
+const variablePattern = /\$\{([^{}]+)\}/g;
+
+function parseInput(id: string, raw: unknown): GlobalInput {
+  const input = record(raw);
+  const description = stringOption(input.description, 'description');
+  if (!description?.trim()) throw new Error('description must be a non-empty string.');
+  const defaultValue = stringOption(input.default, 'default');
+  if (input.type === 'promptString') {
+    if (input.password !== undefined && typeof input.password !== 'boolean') {
+      throw new Error('password must be a boolean.');
+    }
+    return { type: input.type, description, default: defaultValue, password: input.password };
+  }
+  if (input.type === 'pickString') {
+    const options = list(input.options, 'options', entry => {
+      if (typeof entry === 'string') return { label: entry, value: entry };
+      const { label, value } = record(entry);
+      if (typeof label === 'string' && typeof value === 'string') return { label, value };
+      throw new Error('options must contain strings or objects with string label and value.');
+    });
+    if (!options?.length) throw new Error('options must contain at least one choice.');
+    if (defaultValue !== undefined && !options.some(option => option.value === defaultValue)) {
+      throw new Error('default must match an option value.');
+    }
+    return { type: input.type, description, default: defaultValue, options };
+  }
+  throw new Error(`Unsupported input type for "${id}". Use promptString or pickString.`);
+}
+
+export async function promptGlobalInputs(
+  task: GlobalTask,
+  prompt: (input: GlobalInput) => PromiseLike<string | undefined>
+): Promise<Map<string, string> | undefined> {
+  const argumentText = (argument: Argument) => typeof argument === 'string' ? argument : argument.value;
+  const fields = [
+    argumentText(task.command), ...(task.args?.map(argumentText) ?? []),
+    task.cwd, ...Object.values(task.env ?? {}), task.shell?.executable, ...(task.shell?.args ?? [])
+  ];
+  const ids = new Set<string>();
+  for (const field of fields) {
+    for (const [, variable] of field?.matchAll(variablePattern) ?? []) {
+      if (variable.startsWith('input:')) ids.add(variable.slice('input:'.length));
+    }
+  }
+  const definitions = [...ids].map(id => {
+    if (!id.trim()) throw new Error('An input reference is missing its ID.');
+    if (task.inputs !== undefined && !Array.isArray(task.inputs)) throw new Error('Global inputs must be an array.');
+    const matching = (task.inputs ?? []).filter(entry => entry?.id === id);
+    if (!matching.length) throw new Error(`Missing global input "${id}".`);
+    if (matching.length > 1) throw new Error(`Duplicate global input ID "${id}".`);
+    try {
+      return [id, parseInput(id, matching[0])] as const;
+    } catch (error) {
+      throw new Error(`Global input "${id}": ${(error as Error).message}`);
+    }
+  });
+  const values = new Map<string, string>();
+  for (const [id, definition] of definitions) {
+    const value = await prompt(definition);
+    if (value === undefined) return undefined;
+    values.set(id, value);
+  }
+  return values;
+}
+
 export type GlobalTaskContext = {
   home: string;
   platform: Platform;
   folders: readonly { name: string; path?: string }[];
   env: NodeJS.ProcessEnv;
+  inputs?: ReadonlyMap<string, string>;
 };
 
 export function resolveGlobalExecution(task: GlobalTask, context: GlobalTaskContext) {
@@ -171,6 +244,11 @@ export function resolveGlobalExecution(task: GlobalTask, context: GlobalTaskCont
       case 'pathSeparator':
       case '/': return path.sep;
       case 'env': return argument && Object.hasOwn(context.env, argument) ? context.env[argument] ?? '' : '';
+      case 'input': {
+        const value = argument === undefined ? undefined : context.inputs?.get(argument);
+        if (value === undefined) throw new Error(`Missing value for global input "${argument ?? ''}".`);
+        return value;
+      }
       default:
         // Simple shell variables such as ${HOME} still belong to the shell.
         if (/^[A-Z_][A-Z_0-9]*$/.test(variable)) return match;
@@ -178,7 +256,7 @@ export function resolveGlobalExecution(task: GlobalTask, context: GlobalTaskCont
     }
   };
   const resolve = (text: string): string => {
-    const resolved = text.replace(/\$\{([^{}]+)\}/g, substitute);
+    const resolved = text.replace(variablePattern, substitute);
     if (/\$\{(?![A-Z_][A-Z_0-9]*\})/.test(resolved)) {
       throw new Error('A variable expanded to another VS Code variable. Use a value that resolves in one step.');
     }
