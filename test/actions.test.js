@@ -32,6 +32,7 @@ function harness() {
   };
   class FileSystemError extends Error { constructor(code) { super(code); this.code = code; } }
   const api = {
+    __esModule: true,
     FileSystemError,
     TaskScope: { Global: 1, Workspace: 2 },
     Range: class { constructor(start, end) { this.start = start; this.end = end; } },
@@ -59,7 +60,7 @@ function harness() {
   const file = require.resolve('../out/extension.js');
   const module = { exports: {} };
   vm.runInNewContext(extensionCode(file), {
-    exports: module.exports, module, Buffer, console, setTimeout, clearTimeout,
+    exports: module.exports, module, Buffer, console, process, setTimeout, clearTimeout,
     require: extensionRequire(api)
   }, { filename: file });
   const board = Object.create(module.exports.TaskBoard.prototype);
@@ -451,4 +452,73 @@ test('invalid referenced global inputs fail before opening any prompts', async (
   await assert.rejects(globalTasks.promptGlobalInputs(taskWithInputs([valid], {
     args: ['${input:path}', '${input:unknown}']
   }), async () => assert.fail('All inputs must be validated before prompting')), /Missing global input "unknown"/);
+});
+
+test('launching a global task prompts at the VS Code boundary and never executes on cancel or invalid input', async () => {
+  for (const workspaceFolders of [[], [{ name: 'Example', uri: { scheme: 'file', fsPath: '/work' } }]]) {
+    const { api, board, calls } = harness();
+    const id = globalTasks.GLOBAL_TASK_SOURCE + ':example';
+    const dumpPath = 'C:\\My Dumps\\export.zip';
+    const definitions = [
+      { id: 'path', type: 'promptString', description: 'Dump path', default: dumpPath },
+      { id: 'format', type: 'pickString', description: 'Format', options: ['zip', 'dmp'], default: 'dmp' }
+    ];
+    const overrides = { args: ['-DumpPath', '${input:path}', '${input:format}'] };
+    let task = taskWithInputs(definitions, overrides);
+    let cancel = true;
+    const launches = [];
+    const prompts = [];
+    api.workspace.isTrusted = true;
+    api.workspace.workspaceFolders = workspaceFolders;
+    api.window.showInputBox = async options => {
+      prompts.push(options.prompt);
+      assert.equal(options.value, dumpPath);
+      return options.value;
+    };
+    api.window.showQuickPick = async (options, config) => {
+      prompts.push(config.placeHolder);
+      assert.deepEqual(Array.from(options, option => option.value), ['dmp', 'zip']);
+      return cancel ? undefined : options[0];
+    };
+    api.ProcessExecution = class {
+      constructor(command, args) { Object.assign(this, { command, args }); }
+    };
+    api.Task = class {
+      constructor(definition, scope, name, source, execution) { Object.assign(this, { definition, scope, name, source, execution }); }
+    };
+    api.TaskGroup = api.TaskRevealKind = api.TaskPanelKind = {};
+    api.tasks = { executeTask: async task => { launches.push(task.execution); board.starting.delete(id); } };
+    board.globalUri = { toString: () => 'file:///global/tasks.json' };
+    board.globalHome = process.cwd();
+    board.starting = new Set();
+    board.reconcileRunningExecutions = () => {};
+    board.hasActiveLogicalTask = () => false;
+    board.readGlobalTasks = async () => ({ tasks: new Map([[id, task]]) });
+    delete board.findTask;
+
+    board.globalTasks = new Map([[id, task]]);
+    board.running = new Map();
+    board.snapshotsFor = metadata => metadata;
+    assert.equal(board.globalSnapshots(false)[0].name, 'Example');
+    assert.deepEqual(prompts, []);
+    await board.run(id);
+    assert.deepEqual(prompts, ['Dump path', 'Format']);
+    assert.deepEqual(launches, []);
+    assert.deepEqual(calls, []);
+    assert.equal(board.starting.has(id), false);
+
+    task = taskWithInputs([definitions[0]], overrides);
+    await board.run(id);
+    assert.match(calls[0][2], /Missing global input "format"/);
+    assert.deepEqual(prompts, ['Dump path', 'Format']);
+    assert.deepEqual(launches, []);
+
+    task = taskWithInputs(definitions, overrides);
+    cancel = false;
+    await board.run(id);
+    assert.deepEqual(prompts, ['Dump path', 'Format', 'Dump path', 'Format']);
+    assert.equal(launches.length, 1, JSON.stringify(calls));
+    assert.equal(launches[0].command, 'powershell.exe');
+    assert.deepEqual(Array.from(launches[0].args), ['-DumpPath', dumpPath, 'dmp']);
+  }
 });
