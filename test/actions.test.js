@@ -379,3 +379,76 @@ test('global creation in an empty window appends to the shared file and preserve
   assert.equal(h.calls.writes, 2);
   assert.match(h.calls.errors[0], /already uses that label/);
 });
+
+
+function taskWithInputs(inputs, overrides = {}) {
+  const { tasks, problems } = globalTasks.parseGlobalTasks(JSON.stringify({
+    version: '2.0.0',
+    inputs,
+    tasks: [{ label: 'Example', type: 'process', command: 'powershell.exe', args: ['${input:path}'], ...overrides }]
+  }), 'win32');
+  assert.deepEqual(problems, []);
+  return tasks[0];
+}
+
+test('global inputs prompt once per launch and preserve process arguments with spaces', async () => {
+  const task = taskWithInputs([
+    { id: 'path', type: 'promptString', description: 'Dump path', default: 'C:\\My Dumps\\export.zip' },
+    { id: 'format', type: 'pickString', description: 'Format', options: ['zip', { label: 'Oracle dump', value: 'dmp' }], default: 'dmp' },
+    { id: 'unused', type: 'command' }
+  ], { args: ['-DumpPath', '${input:path}', '${input:format}'], options: { env: { DUMP_PATH: '${input:path}' } } });
+  const context = { home: 'C:\\Users\\Alice', platform: 'win32', folders: [], env: {} };
+  for (const folders of [[], [{ name: 'Example', path: 'C:\\work' }]]) {
+    const seen = [];
+    const inputs = await globalTasks.promptGlobalInputs(task, async input => {
+      seen.push(input.description);
+      if (input.type === 'pickString') assert.deepEqual(input.options, [
+        { label: 'zip', value: 'zip' }, { label: 'Oracle dump', value: 'dmp' }
+      ]);
+      return input.default;
+    });
+    assert.deepEqual(seen, ['Dump path', 'Format']);
+    const execution = globalTasks.resolveGlobalExecution(task, { ...context, folders, inputs });
+    assert.deepEqual(execution.args, ['-DumpPath', 'C:\\My Dumps\\export.zip', 'dmp']);
+    assert.equal(execution.env.DUMP_PATH, 'C:\\My Dumps\\export.zip');
+  }
+});
+
+test('canceling any global input discards the launch values and preserves shell quoting on retry', async () => {
+  const task = taskWithInputs([
+    { id: 'path', type: 'promptString', description: 'Path' },
+    { id: 'second', type: 'promptString', description: 'Second' }
+  ], { type: 'shell', command: 'echo', args: [{ value: '${input:path}', quoting: 'strong' }, '${input:second}'] });
+  const calls = [];
+  const cancelled = await globalTasks.promptGlobalInputs(task, async input => {
+    calls.push(input.description);
+    return input.description === 'Path' ? 'first path' : undefined;
+  });
+  assert.deepEqual(calls, ['Path', 'Second']);
+  assert.equal(cancelled, undefined);
+  const inputs = await globalTasks.promptGlobalInputs(task, async input => input.description === 'Path' ? 'new path' : '');
+  const execution = globalTasks.resolveGlobalExecution(task, {
+    platform: 'win32', home: 'C:\\Users\\Alice', folders: [], env: {}, inputs
+  });
+  assert.deepEqual(execution.args, [{ value: 'new path', quoting: 'strong' }, '']);
+});
+
+test('invalid referenced global inputs fail before opening any prompts', async () => {
+  const valid = { id: 'path', type: 'promptString', description: 'Dump path' };
+  for (const [inputs, error] of [
+    [[], /Missing global input "path"/],
+    [{}, /inputs must be an array/],
+    [[valid, valid], /Duplicate global input ID "path"/],
+    [[{ ...valid, type: 'command' }], /Unsupported input type/],
+    [[{ ...valid, default: 42 }], /default must be a string/],
+    [[{ ...valid, type: 'pickString', options: [] }], /at least one choice/],
+    [[{ ...valid, type: 'pickString', options: ['zip'], default: 'dmp' }], /default must match/]
+  ]) {
+    await assert.rejects(globalTasks.promptGlobalInputs(taskWithInputs(inputs), async () => {
+      assert.fail('Invalid input must fail before prompting');
+    }), error);
+  }
+  await assert.rejects(globalTasks.promptGlobalInputs(taskWithInputs([valid], {
+    args: ['${input:path}', '${input:unknown}']
+  }), async () => assert.fail('All inputs must be validated before prompting')), /Missing global input "unknown"/);
+});

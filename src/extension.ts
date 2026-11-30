@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import { watchFile, unwatchFile, promises as fs } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname } from 'node:path';
-import { EMPTY_TASK_FILE, GLOBAL_TASK_SOURCE, GLOBAL_TASK_TYPE, globalTaskPath, parseGlobalTasks, resolveGlobalExecution, type GlobalTask } from './globalTasks';
+import { EMPTY_TASK_FILE, GLOBAL_TASK_SOURCE, GLOBAL_TASK_TYPE, globalTaskPath, parseGlobalTasks, promptGlobalInputs, resolveGlobalExecution, type GlobalTask } from './globalTasks';
 import { applyTaskExecutionEvent, calculateElapsedMs, calculatePlanDuration, calculateProgressPercent, calculateProgressState, classifyDiscoveryFailure, createHistoryMigrationSuffix, createHistoryTaskId, createLegacyTaskId, createLogicalTaskId, isCurrentRefresh, isSupportedVSCodeVersion, isWorkspaceFolderVisible, missingWorkspaceTaskFolders, observationKey, appendShellTask, findTaskDefinitionRange, parseJsonc, parseTaskDocument, parseTaskDependencySpecs, parseTaskProviderTypes, parseTaskTags, reconcilePersistedObservations, resolveDependencyState, resolveTaskOutcome, selectHistoryKey, selectRecentHistoryKeys, shouldAllowStart, shouldCountSuccessfulRun, shouldScheduleStaleCheck, type DependencyOrder, type DependencyState, type PersistedTaskObservation, type ProgressState, type TaskDependencySpec, type TaskExecutionLifecycle, type TaskOutcome } from './runtime';
 
 type TaskLifecycle = TaskExecutionLifecycle;
@@ -337,7 +337,7 @@ export class TaskBoard {
       return;
     }
     this.starting.add(id);
-    let task: vscode.Task | undefined;
+    let task: vscode.Task | undefined | null;
     try {
       task = await this.findTask(id, true);
     } catch (error) {
@@ -346,7 +346,7 @@ export class TaskBoard {
       return;
     }
     if (!task) {
-      void vscode.window.showWarningMessage('This task is no longer available. Refresh the view.');
+      if (task === undefined) void vscode.window.showWarningMessage('This task is no longer available. Refresh the view.');
       this.starting.delete(id);
       return;
     }
@@ -737,7 +737,9 @@ export class TaskBoard {
     }
   }
 
-  private async findTask(id: string, forExecution = false): Promise<vscode.Task | undefined> {
+  private findTask(id: string): Promise<vscode.Task | undefined>;
+  private findTask(id: string, forExecution: true): Promise<vscode.Task | undefined | null>;
+  private async findTask(id: string, forExecution = false): Promise<vscode.Task | undefined | null> {
     if (id.startsWith(GLOBAL_TASK_SOURCE + ':')) {
       if (!forExecution || !this.globalUri) return undefined;
       if (!vscode.workspace.isTrusted) throw new Error('Trust this workspace before running global tasks.');
@@ -745,13 +747,26 @@ export class TaskBoard {
       const global = result.tasks?.get(id);
       if (!global) throw new Error(result.warning ?? `The definition changed in ${this.globalUri.toString()}. Refresh before running it.`);
       try {
+        const inputs = await promptGlobalInputs(global, async input => {
+          if (input.type === 'promptString') {
+            return vscode.window.showInputBox({ prompt: input.description, value: input.default, password: input.password });
+          }
+          const items = input.options.map(option => ({
+            ...option, description: option.label === option.value ? undefined : option.value
+          }));
+          const defaultIndex = items.findIndex(option => option.value === input.default);
+          if (defaultIndex > 0) items.unshift(...items.splice(defaultIndex, 1));
+          const picked = await vscode.window.showQuickPick(items, { placeHolder: input.description });
+          return picked?.value;
+        });
+        if (!inputs || this.disposed) return null;
         return makeGlobalTask(global, {
           home: this.globalHome,
           platform: process.platform,
           folders: (vscode.workspace.workspaceFolders ?? []).map(folder => ({
             name: folder.name, path: folder.uri.scheme === 'file' ? folder.uri.fsPath : undefined
           })),
-          env: process.env
+          env: process.env, inputs
         });
       } catch (error) {
         throw new Error(`${this.globalUri.toString()}: ${(error as Error).message}`);

@@ -4,6 +4,10 @@ Notable user-facing changes are recorded here. Entries under **Unreleased** desc
 
 ## Unreleased
 
+## 0.1.3
+
+- Resolve `${input:id}` prompts and choices when launching global shell and process tasks (#108).
+
 ## 0.1.2
 
 - Define account-wide shell and process tasks in a shared `tasks.json`. Open it with **Tasks: Open Global Tasks** or choose **Global (user)** when creating a task. Global tasks appear in local VS Code windows, including windows without an open folder (#103).
