@@ -217,7 +217,7 @@ async function testGlobalTasks({ execute = false } = {}) {
     await waitFor(() => !globals().some(task => task.id === id), 'removed task to stop and disappear');
 
     await fs.unlink(globalPath);
-    await waitFor(() => globals().length === 0 && view.pendingWarning?.includes(uri), 'missing file after removal');
+    await waitFor(() => globals().length === 0 && !view.pendingWarning, 'global tasks disappear silently after file removal');
     assert.equal(await fs.stat(globalPath).then(() => true, () => false), false, 'Discovery never recreates a missing file.');
     await createGlobalTask('Created global task');
     await waitFor(() => globals().some(task => task.name === 'Created global task'), 'task created after external file deletion');
@@ -225,6 +225,7 @@ async function testGlobalTasks({ execute = false } = {}) {
     // Creation and deletion can both occur between file watcher samples.
     await board.refresh();
     assert.equal(globals().length, 0);
+    assert.ok(!view.pendingWarning, 'A missing optional global tasks file must not trigger a warning.');
     await board.openGlobalTasks();
     assert.deepEqual(JSON.parse(await fs.readFile(globalPath, 'utf8')).tasks, []);
   } finally {

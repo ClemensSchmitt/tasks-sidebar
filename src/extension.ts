@@ -906,7 +906,7 @@ export class TaskBoard {
       };
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-        return { tasks: new Map(), warning: `No Global Tasks file at ${uri.toString()}. Use Tasks: Open Global Tasks to create it.` };
+        return { tasks: new Map() };
       }
       return { warning: `Could not load global tasks from ${uri.toString()}. Check JSONC and permissions, then refresh. ${(error as Error).message}` };
     }
