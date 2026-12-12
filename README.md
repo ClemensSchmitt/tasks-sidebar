@@ -54,7 +54,7 @@ Run **Verify web** to start both steps in order. Select **Tags → web** to see 
 
 ## Board tour
 
-Follow the numbered controls in each screenshot. Select an image for a closer look.
+The numbers below each screenshot identify the controls. Select an image for a closer look. The [quickstart example](#quickstart) includes both web tasks. The screenshots also show a running API test and a failed check to illustrate the controls for those states.
 
 <table>
 <tr>
@@ -142,7 +142,7 @@ Switch to **Sort: name**, then back to **custom**. Your workspace remembers the 
 | **Learning duration** | Let the task finish successfully. Its duration becomes the plan for the next run. |
 | **Over plan** | Check Terminal for progress. The bar estimates elapsed time against the last success. |
 | **Failed · exit code …** | Inspect the output, fix the cause and click **↻** on the card to run again. |
-| **Running** | Use **■** to stop that execution or **↻** to request a stop followed by a fresh run. |
+| **Elapsed time** | Use **■** to stop that execution or **↻** to request a stop followed by a fresh run. |
 
 [Run states and restarts](docs/manual/03-execution-lifecycle.md) · [Timing and history](docs/manual/06-history-progress-persistence.md) · [Terminal and output](docs/manual/08-output-terminal.md)
 
@@ -151,7 +151,7 @@ Switch to **Sort: name**, then back to **custom**. Your workspace remembers the 
 | Scope | How to use it |
 | --- | --- |
 | **Project folder** | Click **＋** to create a shell task. Use the card’s pencil to jump to its definition in `.vscode/tasks.json`. |
-| **Entire Workspace** | In a saved multi-root workspace, choose **Entire Workspace** to share a task across folders in the `.code-workspace` file. |
+| **Entire Workspace** | In a saved `.code-workspace`, choose **Entire Workspace** to share a task across folders in the `.code-workspace` file. |
 | **Global (user)** · 0.1.2+ | Use **Tasks: Open Global Tasks** to keep personal commands across local projects, even in an empty window. |
 | **npm and other providers** | Run **Tasks: Toggle external task providers** from the Command Palette, then choose **External providers** on the board. |
 

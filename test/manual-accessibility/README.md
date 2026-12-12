@@ -9,13 +9,14 @@ Keep the manual cases below **Pending** until a person observes them in VS Code.
 - Install the candidate VSIX into a clean VS Code profile and open `test/manual-release/fixtures/valid`.
 - Record the VS Code version, operating system/build, extension version and VSIX SHA-256, theme, display language, reduced-motion setting, screen reader/version, tester, and date.
 - Use the fixture tasks **Quick success**, **Expected failure**, **Long runner A**, and **Background watcher**. A real cancelled run is produced by stopping a long runner.
+- For A04, use an OS test account without global tasks. A clean VS Code profile still shares the account’s global tasks file.
 - For long-name coverage, temporarily add a workspace task with a long label and a long `group`/source if the provider permits it. Remove the temporary task after the check.
 
 ## Manual cases
 
 | ID | Procedure | Expected result | Status |
 | --- | --- | --- | --- |
-| A01 | Open the Tasks view using the Command Palette, then navigate with Tab and Shift+Tab without using the mouse. Focus each board control and task action. | Every action is reachable in a predictable order, has a visible focus indicator, and activates with Enter or Space. Focus does not get trapped. |
+| A01 | Open the Tasks view using the Command Palette, then navigate with Tab and Shift+Tab without using the mouse. Focus each board control and task action. | Each control has a visible focus indicator. Activate buttons with Enter or Space, navigate radio options with the arrow keys, toggle tag checkboxes with Space and use Escape to return to the menu trigger. Focus does not get trapped. |
 | A02 | Focus Run, Stop, Restart, or Edit on a task card. Leave the view open through several one-second refreshes; then start/stop a task while its action has focus. | Routine refreshes keep keyboard focus on the same action without moving it to the page. If a lifecycle change removes/disables that action, focus moves to the same task card; if that card disappears, focus moves to the board. |
 | A03 | Run **Long runner A** and let the periodic refresh update it; stop it, restart it, and run **Quick success** and **Expected failure**. Listen with Narrator or NVDA. | The screen reader identifies the task name, provider/source, state, duration, and currently available actions. Running, stopping, cancelled, successful, and failed transitions are announced once per transition, without a repeated announcement every second. |
 | A04 | Open a workspace with no tasks, then a workspace with tasks. Repeat after filtering to no matches. | The empty state has a useful heading and its Create task, Open tasks.json, and Refresh buttons have clear names. The filtered-empty message is announced as a status. |

@@ -89,7 +89,11 @@ Canceling the picker makes no changes.
 
 ### Card Edit action
 
-A Workspace task card can expose **Edit task definition**.
+<img src="../images/edit-tasks.png" width="410" alt="Toolbar buttons to create a task (1) and open a folder file (2), and a card pencil to edit one definition (3)">
+
+1. Click **＋** to create a shell task.
+2. Click the **toolbar pencil** to open a folder's `.vscode/tasks.json`.
+3. Click the **card pencil** to edit a specific task. On a **Global · Tasks Sidebar** card, this opens the [shared local file](13-global-tasks.md) and selects that task.
 
 The extension resolves the task again and selects its unique definition in the correct file. Folder tasks open their own `.vscode/tasks.json`; workspace-scoped tasks open the active `.code-workspace` file and select the object in `tasks.tasks`.
 
@@ -101,7 +105,7 @@ An external-provider task has no guaranteed workspace tasks.json owned by Tasks 
 
 If an edit request targets such a task, the extension warns:
 
-**This task is provided externally and has no workspace tasks.json to edit.**
+**This task is provided externally and has no editable workspace definition.**
 
 ### No workspace
 
@@ -246,13 +250,15 @@ Add an optional string array to a workspace task definition:
 }
 ```
 
-Tags are trimmed, duplicate values are ignored case-insensitively, and matching is case-insensitive. A task can have multiple tags. The board shows tag badges, offers a separate tag filter, and includes tags in search. Add or remove strings in the `tags` array and save `tasks.json` to change the assignment; the array is read again after reload. In **Tags (all required)**, select multiple tags to show only tasks containing every selected tag (AND). Tasks may contain additional tags. **Clear tags** removes the tag restriction. The tag filter can be combined with the existing status filter.
+Save `tasks.json` and look for the badges on the card. Tags are trimmed, deduplicated and matched without regard to case. Open **Tags** and select both **verification** and **smoke** to see tasks with both tags. Choose **Clear tags** to remove the restriction. You can combine tags with search and status filters.
 
-The `tags` property is Tasks Sidebar metadata read directly from `.vscode/tasks.json`; it does not change task execution. VS Code's built-in task JSON schema does not currently include this custom property and may mark it as unknown in the editor. Tasks Sidebar ignores that one schema diagnostic in its own task-file warning so the tag feature does not report its own metadata as a task-file error.
+Use a folder's `.vscode/tasks.json` or the [Tasks Sidebar global file](13-global-tasks.md) for tags. The board does not read tags from tasks stored in a `.code-workspace` file.
+
+Tags only affect how the board displays and filters tasks. VS Code may flag `tags` as an unknown property in `.vscode/tasks.json`. Tasks Sidebar ignores that specific diagnostic in its own task-file warning.
 
 ## Standard VS Code task ownership
 
-Tasks Sidebar does not define a replacement task schema.
+For workspace tasks, VS Code supplies the task schema. The separate [global tasks file](13-global-tasks.md) supports a subset of these options.
 
 VS Code owns:
 

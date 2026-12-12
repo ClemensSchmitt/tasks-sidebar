@@ -7,9 +7,9 @@ Tasks Sidebar includes explicit accessibility contracts in its webview, but auto
 The Task Board uses standard focusable controls:
 
 - toolbar buttons;
-- search input;
+- search input and **Use Regular Expression** toggle;
 - Filter, Tags and Sort dropdown triggers;
-- task-card Run/Stop/Restart/Edit buttons;
+- task-card Move up/Move down, Run/Stop/Restart/Edit buttons;
 - empty-state Create/Open/Refresh buttons;
 - Retry button.
 
@@ -56,7 +56,7 @@ If Retry currently has focus and the warning is replaced, focus is restored to t
 
 ### Board controls
 
-Toolbar buttons and view controls have explicit `aria-label` values.
+Toolbar buttons and view controls expose accessible names through `aria-label` or `aria-labelledby`.
 
 Examples:
 
@@ -76,6 +76,7 @@ Each task card receives an accessible label assembled from available information
 - provider/source;
 - group;
 - workspace folder;
+- tags, when present;
 - runtime/dependency status;
 - plan/progress text;
 - currently available actions.
@@ -86,10 +87,11 @@ This means a visually truncated long task name/source can still be available to 
 
 Action labels include the task name where relevant, such as:
 
-- Run <task>
-- Stop <task>
-- Restart <task>
-- Edit <task>
+- `Run Build web client`
+- `Stop Build web client`
+- `Restart Build web client`
+- `Edit Build web client`
+- `Move Build web client up`
 
 Stopping/waiting disabled controls also have explicit labels such as **Task is stopping** or **Waiting for task end**.
 
@@ -296,7 +298,7 @@ A keyboard-only user can:
 2. Tab to search/filter/sort;
 3. type/search or choose a filter;
 4. Tab to a task card action;
-5. Run/Stop/Restart/Edit;
+5. press Enter on **Move up** or **Move down** to reorder the task, or activate Run, Stop, Restart or Edit;
 6. continue using the view while refreshes occur;
 7. use Retry if a warning appears.
 

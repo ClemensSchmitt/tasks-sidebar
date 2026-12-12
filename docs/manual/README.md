@@ -26,13 +26,11 @@
 12. [Reference tables, recipes and edge-case audit](12-reference-recipes-audit.md)
 13. [Global tasks and interactive inputs](13-global-tasks.md)
 
-The [documentation coverage matrix](coverage-matrix.md) is the completeness checklist used to keep this handbook aligned with implementation and tests.
+## Versions and compatibility
 
-## Scope and source of truth
+Check the version beside **Tasks** on your board. Global tasks require 0.1.2 or newer. Prompts in global tasks require 0.1.3 or newer. The [changelog](../../CHANGELOG.md) covers the repository, which can be ahead of the [latest download](https://github.com/ClemensSchmitt/tasks-sidebar/releases/latest).
 
-The handbook describes observable behavior of the current extension. Where README text, older release notes, implementation and tests differ, implementation and tests are authoritative and the discrepancy is called out rather than silently resolved.
-
-Tasks Sidebar currently requires Visual Studio Code 1.85.0 or newer and declares itself as a workspace extension. Local Windows, macOS and Linux are covered by the automated compatibility matrix. WSL, Dev Containers and Remote SSH remain best-effort until their separate manual smoke records are completed.
+Tasks Sidebar requires VS Code 1.85 or newer. Automated tests cover Windows, macOS and Linux. WSL, Dev Containers and Remote SSH have [separate limitations](11-compatibility-remote.md). The [coverage matrix](coverage-matrix.md) records the original handbook audit.
 
 ## Common destinations
 

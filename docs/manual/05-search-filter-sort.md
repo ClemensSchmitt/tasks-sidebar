@@ -40,6 +40,8 @@ This includes lifecycle states represented as live by the board, including:
 
 Matches tasks whose latest outcome is `failed`.
 
+A retry can still appear here while it runs. The filter uses the previous outcome until a new result arrives. The same applies to **Completed** after a successful run.
+
 ### Completed
 
 Matches tasks whose latest outcome is `success`.
@@ -116,12 +118,12 @@ Workspace-folder name sorts ascending. Tasks without a folder use an empty folde
 
 ### Sort: custom (drag)
 
-<img src="../images/order.png" width="410" alt="Build web client moved above API integration tests with custom sorting active">
+<img src="../images/order.png" width="410" alt="Custom sort selected (1) and the Move up button on API integration tests (2)">
 
-Choose **Sort: custom (drag)** or drag a visible task card to a new position.
-The task card also provides **Move up** and **Move down** keyboard buttons.
-Dragging automatically enables custom sorting. The order is saved in VS Code
-workspace state rather than changing `tasks.json`.
+1. Choose **Sort: custom (drag)**.
+2. Focus **↑ Move up** on **API integration tests** and press **Enter** to move it above **Build web client**. Use **↓ Move down** to reverse the move.
+
+You can also drag a card directly. Dragging enables custom sorting automatically. VS Code saves the order in workspace state and leaves `tasks.json` unchanged.
 
 Reordering within a filtered view changes only the positions of visible
 logical tasks. Hidden tasks keep their relative slots, so clearing the filter

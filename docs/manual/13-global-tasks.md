@@ -11,6 +11,8 @@ Use a global task for a command you want in every project on this computer. Use 
 3. Run **Hello** and check Terminal. Open another local folder under the same OS account. The same card should appear there with the **Global · Tasks Sidebar** source.
 4. To change it, click the card’s pencil, edit the command and save. Use **Tasks: Refresh** if needed.
 
+Local windows share the definition. Each workspace keeps its own [run history and custom order](06-history-progress-persistence.md).
+
 ## Where the file lives
 
 | Platform | Configuration file |
@@ -20,7 +22,7 @@ Use a global task for a command you want in every project on this computer. Use 
 
 The extension resolves the home directory at runtime, including redirected Windows homes. Local VS Code windows under the same OS account share this file across folders and VS Code profiles, including windows with no folder open. Each OS account has its own file by default. Remote SSH, WSL and Dev Containers cannot access this local configuration through the workspace extension host. Open a local VS Code window to use or edit it.
 
-Use VS Code-style JSONC with version `2.0.0`. Shell and process tasks support commands, arguments, working directories, environment variables, shell options, Windows/macOS/Linux overrides, named problem matchers, terminal presentation options and Tasks Sidebar tags.
+Use VS Code-style JSONC with version `2.0.0` and a `tasks` array. Give each task a unique label. Conflicting commands under the same label hide both definitions until you resolve the conflict. Shell and process tasks support commands, arguments, working directories, environment variables, shell options, Windows/macOS/Linux overrides, named problem matchers, terminal presentation options and Tasks Sidebar tags.
 
 ```jsonc
 {
@@ -80,5 +82,7 @@ Use `${input:id}` in a global shell or process task and define that ID in the fi
 ```
 
 Missing, duplicate, or invalid referenced inputs prevent launch. Pick defaults match an option’s value. Inputs of type `command` are unsupported.
+
+## Back up your global tasks
 
 The fixed `tasksidebar` folder has no version suffix or extension manifest. Tasks Sidebar never removes it as part of installation, update or uninstall. VS Code manages the enclosing `extensions` directory. Keep a backup if you use cleanup tools or routinely replace that directory.

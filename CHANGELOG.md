@@ -1,8 +1,6 @@
 # Changelog
 
-Notable user-facing changes are recorded here. Entries under **Unreleased** describe code on `main` that has not been included in a published VSIX.
-
-## Unreleased
+This log follows the versions in the repository. Check [GitHub Releases](https://github.com/ClemensSchmitt/tasks-sidebar/releases) for published VSIX files. A version heading can appear here before its download is available.
 
 ## 0.1.3
 
@@ -13,7 +11,7 @@ Notable user-facing changes are recorded here. Entries under **Unreleased** desc
 - Define account-wide shell and process tasks in a shared `tasks.json`. Open it with **Tasks: Open Global Tasks** or choose **Global (user)** when creating a task. Global tasks appear in local VS Code windows, including windows without an open folder (#103).
 - Use a consistent dropdown design for Filter, Tags, and Sort, with keyboard navigation and visible focus in light, dark, and high-contrast themes (#100).
 
-## 0.1.1
+## 0.1.1 — 2026-11-20
 
 - Refresh the README with screenshots and a copyable tasks.json demo.
 
@@ -24,6 +22,15 @@ Notable user-facing changes are recorded here. Entries under **Unreleased** desc
 - Replace the extension-host label in the sidebar header with the number of distinct available tasks (#95).
 - Use an anchored, scrollable multi-select Tags dropdown with up to five visible options, preserving existing AND filtering (#96).
 - Remove the native X/clear button from the task search input while preserving the regex toggle and keyboard editing (#90).
+
+## 0.0.9 — 2026-11-03
+
+- Restore task discovery across multi-root workspaces, including tasks stored in the workspace file (#88).
+
+## 0.0.8 — 2026-11-02
+
+- Add regular expression search, filtering by multiple required tags and a custom task order saved per workspace (#86).
+- Start task discovery before the board opens so the first view can use cached results.
 
 ## 0.0.7 — 2026-10-19
 

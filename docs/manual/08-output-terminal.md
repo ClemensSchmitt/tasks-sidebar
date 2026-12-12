@@ -1,7 +1,10 @@
 # Task output and terminals
 
-Tasks Sidebar does not provide toolbar actions for opening task output or focusing a
-terminal. Use VS Code's Output and Terminal panels directly.
+1. Run your task from the board. Open **View → Terminal** in VS Code to inspect the command and its output.
+2. If several terminals are open, select the one for the task you ran. A compound task can have several child terminals. Check the child named in the dependency failure first.
+3. For messages from an extension or provider, open **View → Output** and select its channel if available.
+
+The board shows task status and timing. Use the VS Code panels to read the underlying output.
 
 The public VS Code task API exposes a task and its termination, but no task-specific
 terminal or output handle. Tasks Sidebar therefore cannot associate a task card with a

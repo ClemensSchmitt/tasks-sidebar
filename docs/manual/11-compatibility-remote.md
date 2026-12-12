@@ -54,15 +54,9 @@ For pull requests that are not draft and for pushes to `main`, the compatibility
 - Windows latest + VS Code 1.85.0;
 - Windows latest + VS Code Stable.
 
-Each matrix entry performs:
+A shared Ubuntu build runs `npm ci`, checks TypeScript, packages one VSIX and runs the runtime, release and action tests. It uploads the VSIX and compiled extension for all six jobs.
 
-1. npm install via `npm ci`;
-2. TypeScript check;
-3. runtime/release tests;
-4. real VS Code Extension Host tests;
-5. VSIX packaging;
-6. isolated VSIX installation/probe;
-7. probe artifact upload.
+Each matrix entry installs dependencies, downloads that shared build, reruns the tests, runs the VS Code Extension Host suite and installs the VSIX in an isolated profile for the probe. The job uploads its probe report.
 
 Draft pull requests intentionally skip the compatibility job.
 
@@ -98,9 +92,9 @@ This is stronger than a source-only unit test, but it is still automated and doe
 
 ## URI-based workspace file access
 
-Tasks Sidebar does not construct local filesystem paths for task-file operations.
+Tasks Sidebar resolves workspace task files through VS Code URIs. [Global tasks](13-global-tasks.md) use a separate file in the local account's home directory. Remote extension hosts cannot read that local file or create global tasks there.
 
-It uses:
+Workspace file operations use:
 
 - `vscode.Uri.joinPath`;
 - `vscode.workspace.fs.stat`;

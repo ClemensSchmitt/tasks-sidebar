@@ -1,5 +1,7 @@
 # Tasks Sidebar documentation coverage matrix
 
+> **Historical audit for issue #40.** The findings, release numbers and action items below describe the baseline recorded for that issue and subsequent audit notes. For current instructions, use the [handbook](README.md), [task controls](05-search-filter-sort.md), [configuration guide](07-commands-settings-tasks-json.md) and [global tasks](13-global-tasks.md).
+
 Issue: #40  
 Parent: #39  
 Inventory baseline: main @ 719c903b17743b79121d1370596bba382a5f7d6a  
@@ -7,7 +9,7 @@ Inventory date: 2026-10-01
 
 ## Purpose
 
-This file is the control sheet for the Tasks Sidebar handbook. It inventories observable behavior from the current implementation and tests before the handbook chapters are written. Code and tests are treated as the primary source of truth; README, CHANGELOG, SUPPORT and manual procedures are compared against them rather than assumed correct.
+This inventory guided the original Tasks Sidebar handbook. The audit compared README, CHANGELOG, SUPPORT and manual procedures against the implementation and tests available during that review.
 
 The compact tables below group the requested fields as follows:
 

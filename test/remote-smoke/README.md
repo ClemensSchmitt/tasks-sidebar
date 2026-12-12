@@ -24,7 +24,7 @@ A local Linux CI job is not a WSL or Dev Container run. Record evidence for each
 
 1. Connect to one target: **WSL**, **Dev Containers**, or **Remote SSH**. Open the remote extension's **Installed** list and confirm the candidate version is installed there.
 2. Open this folder in the remote window: `test/remote-smoke`. Open the **Tasks** Activity Bar view and run **Tasks: Refresh**. Confirm the board header displays `3 tasks` (or the correct number if extra providers are enabled), and that **Remote smoke: quick success**, **Remote smoke: expected failure**, and **Remote smoke: long runner** are listed as Workspace tasks.
-3. Run **Remote smoke: quick success**. Confirm its output contains `REMOTE_SMOKE_OK`, its outcome becomes successful, and its completed-run count/history is updated.
+3. Run **Remote smoke: quick success**. Confirm its output contains `REMOTE_SMOKE_OK`, its outcome becomes successful, and its card displays the last successful duration.
 4. Run **Remote smoke: expected failure**. Confirm its output contains `REMOTE_SMOKE_EXPECTED_FAILURE` and the outcome is failed, not successful.
 5. Start **Remote smoke: long runner**. Confirm it stays running and emits `REMOTE_SMOKE_TICK`. Stop it from the board. Confirm VS Code reports the end and the board records cancellation; if VS Code does not confirm the end, record the actual unknown/stale result instead of calling it stopped.
 6. Run quick success again, then use **Developer: Reload Window**. Reopen the board and confirm the last completed result/history remains available.
@@ -32,7 +32,7 @@ A local Linux CI job is not a WSL or Dev Container run. Record evidence for each
 8. For reconnect behavior, start the long runner and interrupt the actual remote connection or remote target, then reconnect to the same workspace. Do not count **Developer: Reload Window** as a disconnect test. If a real connection loss cannot be produced safely, mark this case **Not run**. After reconnect, an execution still reported by VS Code should appear active: running, or awaiting task-end if process-end evidence already exists. If the same extension host had marked that execution stale during a temporary task-list gap, Refresh restores its active state before accepting a new Start request. It clears an old stop request only when no process-end event was observed; otherwise the stop intent remains until task-end. If VS Code no longer reports it, the extension may record unknown/stale after its observation grace period; the connection loss must not be reported as a successful completion or confirmed cancellation. Confirm Refresh works and a new quick-success run can start.
 9. Optional provider check: if the target has a task provider installed only in the remote host, enable **Tasks: Toggle external task providers**, refresh, and verify its task appears and can be run. If no remote-only provider is available, mark this check **N/A**. A deliberate provider failure is not part of this fixture; do not record provider-error coverage unless it was actually induced and observed.
 
-If any case fails, record the displayed host label, VS Code versions, fixture path, VSIX hash and relevant output. Avoid personal workspace paths, hostnames, credentials and other secrets.
+If any case fails, record the remote host type and any host label in diagnostics, VS Code versions, fixture path, VSIX hash and relevant output. Avoid personal workspace paths, hostnames, credentials and other secrets.
 
 ## Fixture
 

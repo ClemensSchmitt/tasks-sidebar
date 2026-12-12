@@ -42,8 +42,8 @@ The diagram is conceptual: VS Code event order can vary and Stop introduces canc
 
 | State | Meaning | Typical entry | Exit | User actions |
 | --- | --- | --- | --- | --- |
-| Idle | No tracked live execution for this definition | Discovery, completed run | Run | Run; Edit for Workspace task |
-| Running | Concrete execution is reported active | Run/start event/rehydration | process/task end, Stop, stale detection | Stop; Restart; Edit if Workspace |
+| Idle | No tracked live execution for this definition | Discovery, completed run | Run | Run, Edit for workspace or global tasks |
+| Running | Concrete execution is reported active | Run/start event/rehydration | process/task end, Stop, stale detection | Stop, Restart, Edit for workspace or global tasks |
 | Stopping | A termination request was issued | Stop | confirmed end, termination failure, timeout | Stop disabled; Restart request is not duplicated |
 | Waiting for task end | Process end seen but task-end confirmation still pending | process-end event | task-end or timeout | Stop disabled; Restart may queue |
 | Success | Confirmed process evidence with exit code 0 | finalized run | next run | Run/Restart |
@@ -54,7 +54,7 @@ The diagram is conceptual: VS Code event order can vary and Stop introduces canc
 
 ## Start behavior
 
-When the user chooses Run:
+When you choose Run on a workspace or provider task:
 
 1. the extension reconciles currently reported `vscode.tasks.taskExecutions`;
 2. it checks whether that logical task is already starting or has a non-stale live execution;
@@ -64,6 +64,8 @@ When the user chooses Run:
 6. the resulting execution is tracked if the start event has not already registered it.
 
 If task discovery fails, the task vanished, or VS Code rejects execution, the extension reports a message and clears the transient starting lock.
+
+For [global tasks](13-global-tasks.md), the board checks workspace trust and reads the saved definition again before launch. Canceling an input prompt cancels the launch. The board normally waits for VS Code to confirm process start before offering **Stop**. If the start remains unconfirmed for 10 seconds after VS Code accepts the task, check **Terminal** before retrying.
 
 The board itself serializes one logical task start. External sources can still create multiple concrete executions; the board represents them separately.
 
@@ -86,7 +88,7 @@ The extension's own Run button prevents starting a second live execution of the 
 
 ### Success
 
-Success requires process-end evidence with exit code `0`.
+For a normal run, success requires both a task-end event and a process-end event with exit code `0`. If the task ends first, the board waits up to one second for process evidence.
 
 A fresh, measured success can update:
 
@@ -99,7 +101,7 @@ A rehydrated/recovered execution that later looks successful does **not** train 
 
 ### Failure
 
-Any confirmed non-zero process exit code is failure.
+A normal run that finishes with a non-zero process exit code is a failure. A confirmed stop takes precedence over the exit code and counts as **Cancelled**.
 
 Failure is stored as the most recent outcome but does not replace the last successful plan duration.
 
@@ -107,7 +109,7 @@ Failure is stored as the most recent outcome but does not replace the last succe
 
 The following are conservative cases:
 
-- process-end seen but exit code missing → **Unknown**;
+- task and process both ended but exit code missing → **Unknown**;
 - task-end seen but process-end evidence never arrives within grace → **Unknown**;
 - persisted observation disappears after reload/reconnect grace → **Unknown**;
 - lost end observation after active tracking timeout → **Stale**.
@@ -161,7 +163,7 @@ If Restart is requested while lifecycle is already **Stopping**, the extension r
 
 ### Waiting for task end
 
-If process end has already occurred and lifecycle is **Waiting for task end**, Restart is queued. A new execution is not started until the old task is finalized.
+If the process has ended but the card still says **Waiting for task end**, Restart is queued until the old run finishes or becomes stale. The board checks for a live execution again before launching the replacement.
 
 ### Stale
 
@@ -208,7 +210,7 @@ The card policy is approximately:
 - Waiting for task end: Stop disabled, Restart available/queueable;
 - idle with no prior outcome: Run;
 - completed outcome: Run + Restart;
-- Workspace-source task: Edit is additionally available.
+- Workspace and Tasks Sidebar global tasks also offer Edit.
 
 Because Stale is represented as not actively running but has a stale outcome, a stale card can expose a normal start path and Restart semantics as described above.
 
@@ -249,14 +251,7 @@ Cancelled
 
 ## History impact
 
-| Outcome | Updates last outcome | Updates last run duration | Updates successful plan | Increments successful run count |
-| --- | --- | --- | --- | --- |
-| Success, fresh | yes | yes | yes | yes |
-| Success, recovered | yes | yes | no | no |
-| Failed | yes | yes | no | no |
-| Cancelled | yes | yes | no | no |
-| Unknown | yes | yes when finalized from observation | no | no |
-| Stale | yes | not a successful sample | no | no |
+The board records the latest outcome separately from the last successful duration. Only a fresh, measured success saves a new duration, updates the plan and increments the successful run count. A recovered success, failure, cancellation, unknown outcome or stale execution leaves all three unchanged.
 
 See [Runtime history, progress and persistence](06-history-progress-persistence.md).
 

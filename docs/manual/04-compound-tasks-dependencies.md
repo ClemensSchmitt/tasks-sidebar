@@ -48,7 +48,7 @@ For each workspace folder, Tasks Sidebar reads that folder's `.vscode/tasks.json
 
 `dependsOrder: "sequence"` selects sequential evaluation. Any other/missing value is treated as parallel for board dependency-state purposes.
 
-The parsing is JSONC-aware, so comments and trailing commas are accepted.
+Comments and trailing commas are accepted. To see the dependency markers, define the parent and children in the same folder's `.vscode/tasks.json`. The board does not read dependency metadata from `.code-workspace` files. Tasks Sidebar global tasks do not support `dependsOn`.
 
 ## Sequential dependencies
 
@@ -195,12 +195,7 @@ See [Execution lifecycle](03-execution-lifecycle.md).
 
 ## Output and terminal implications
 
-The board's output and terminal controls are not child selectors.
-
-- **Open VS Code task output** delegates to VS Code's task output selection.
-- **Focus the active task terminal** focuses VS Code's currently active task terminal.
-
-Tasks Sidebar does not map a selected compound parent to one deterministic child terminal. A process task may also have no terminal to focus.
+Open VS Code's **Terminal** panel and select the terminal for the child you want to inspect. For provider logs, check **Output** and choose the relevant channel. The board has no output or terminal buttons. Tasks may share a terminal, so check the command and task name in the log.
 
 See [Task output and terminal focus](08-output-terminal.md).
 

@@ -52,7 +52,7 @@ The external-provider toggle is **not** a toolbar button. Use **Tasks: Toggle ex
 
 ## First workspace task
 
-Create or edit `.vscode/tasks.json` in the workspace:
+Open a project folder. Use **Tasks: Open tasks.json** to open or create `.vscode/tasks.json`. If the file already contains tasks, add just the object labeled `Example: Say hello` to its `tasks` array.
 
 ```json
 {
@@ -68,7 +68,7 @@ Create or edit `.vscode/tasks.json` in the workspace:
 }
 ```
 
-Save the file. Saving a workspace `.vscode/tasks.json` triggers a refresh automatically. You can also choose **Tasks: Refresh** or the board's Refresh button.
+Save the file. The board refreshes automatically. Click **▶** on **Example: Say hello** and check **Terminal** for `Hello from Tasks Sidebar`. A check mark and duration on the card indicate a successful run. If the card is missing, clear any filters and run **Tasks: Refresh**.
 
 The board includes folder tasks, saved workspace tasks and [local global tasks](13-global-tasks.md). npm, extension, user and other external providers are opt-in. See [Task discovery, providers and identities](02-discovery-providers-identities.md).
 
@@ -123,7 +123,7 @@ A valid workspace with no visible tasks shows an empty card with:
 - **Open tasks.json**
 - **Refresh**
 
-The hint explains that workspace tasks are shown by default and external providers are opt-in.
+The hint explains that workspace and Tasks Sidebar global tasks are shown by default. External providers are opt-in.
 
 ### Filter produces no matches
 
@@ -151,7 +151,7 @@ Each task card also shows its provider/source. Provider identity is important: t
 Tasks Sidebar owns:
 
 - task-board presentation;
-- workspace-only default filtering;
+- default visibility of workspace tasks and local Tasks Sidebar global tasks;
 - optional external-provider visibility;
 - board search/filter/sort;
 - its lifecycle/history interpretation;
@@ -179,7 +179,7 @@ The Task Board does not expose output or terminal controls because VS Code does 
 
 Disabling or uninstalling the extension removes the Task Board functionality until the extension is enabled/installed again. Task definitions remain normal VS Code task configuration in the workspace; the extension does not own or delete those task definitions as part of uninstall.
 
-Workspace-state data such as Tasks Sidebar history is extension-managed metadata and should not be treated as the source of task definitions. The authoritative task configuration remains VS Code's task system and workspace files/providers.
+History and card order are workspace metadata. Back up your task definitions separately, including the [global tasks file](13-global-tasks.md) if you use it.
 
 ## Next steps
 

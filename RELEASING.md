@@ -56,7 +56,7 @@ The package audit checks the VSIX version and identity, manifest entry point, co
 
 The CI and release matrices run this probe on VS Code 1.85.0 and the then-current stable version on Ubuntu, macOS, and Windows. Type checking, compilation and packaging happen once on Linux. Every matrix job downloads the same compiled extension and exact VSIX from its own workflow run, then runs runtime tests, development Extension Host tests and the installed-package probe on its target OS/version. This extension contains platform-neutral JavaScript and no native runtime dependencies. Each successful matrix job uploads `vsix-install-probe.json`, which records the actual VS Code version, OS/architecture, VSIX filename and version, package file list, isolated-install check, view command, and activation result. This is an automated Extension Host/API probe; it does not claim a manual visual or assistive-technology review.
 
-New commits cancel superseded CI runs on the same PR or branch. Draft PRs skip validation. Jobs have fixed timeouts; shared candidates expire after one day and installation reports after three days. Release runs for the same version are serialized without cancelling validation/publication.
+New commits cancel superseded CI runs on the same PR or branch. Draft PRs skip validation. Jobs have fixed timeouts; shared candidates expire after one day and installation reports after three days. The release workflow also retains a separate VSIX and provenance artifact for seven days. Release runs for the same version are serialized without cancelling validation/publication.
 
 ## CI and release gates
 
@@ -69,7 +69,7 @@ Pull requests ready for review and pushes to `main` run the validation matrix in
 - `CI / windows-latest · VS Code 1.85.0`
 - `CI / windows-latest · VS Code stable`
 
-The repository currently reports `main` as unprotected, so GitHub does not enforce these checks for merges. Once the workflow is merged, configure `CI checks` in the `main` branch protection rules.
+The workflow reports `CI checks` to GitHub. To enforce this gate, require that status in the branch protection rules for `main`.
 
 A push of a `vX.Y.Z` tag starts the `Release` workflow, packages and verifies one VSIX, then runs all six release validation jobs against that exact candidate. It does not publish a GitHub Release. For a safe dry run, dispatch the `Release` workflow with that tag and leave `publish_release` false. To publish, dispatch it again for the same tag with `publish_release` set to true.
 

@@ -75,7 +75,7 @@ These remain distinct because their workspace scope differs.
 
 The card can show the folder name, search includes folder name, and folder sorting uses that name. Removing one workspace folder hides tasks tied to that URI without implicitly removing another root's tasks.
 
-Global/external tasks without a workspace-folder URI are visible only when external-provider mode permits them.
+Tasks saved under **Entire Workspace** and **Global (user)** have no folder URI and remain available with external providers off. VS Code's own user tasks require external providers to be enabled.
 
 ## Logical task identity
 
@@ -105,6 +105,8 @@ This prevents a running execution from being silently treated as the edited defi
 During one discovery pass, Tasks Sidebar keeps one metadata/card definition per logical id. If VS Code exposes the exact same logical definition more than once, only one idle definition card is rendered.
 
 This does **not** collapse genuine parallel runtime executions. Multiple concrete `TaskExecution` objects for the same logical task can still be represented separately.
+
+The [Tasks Sidebar global file](13-global-tasks.md) has a separate rule. If two entries share a label and the same execution settings and problem matchers, the first is used. If they share a label but those settings differ, neither appears. Give each global task a unique label.
 
 ## Same-name tasks
 
@@ -186,6 +188,7 @@ Discovery can run because of:
 - explicit Refresh;
 - workspace-folder changes;
 - saving or externally editing `/.vscode/tasks.json`;
+- changing the local Tasks Sidebar global tasks file;
 - changing the external-task-provider setting;
 - task execution and completion events.
 

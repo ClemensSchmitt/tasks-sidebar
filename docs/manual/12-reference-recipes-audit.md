@@ -9,7 +9,7 @@ This chapter is the compact lookup layer for the Tasks Sidebar handbook. It also
 | Tasks: Refresh | `tasksSidebar.refresh` | Re-runs discovery/reconciliation and republishes the board. | [Commands and tasks.json](07-commands-settings-tasks-json.md) |
 | Tasks: Open tasks.json | `tasksSidebar.openTasksJson` | Opens/creates the chosen workspace folder's task file. | [Commands and tasks.json](07-commands-settings-tasks-json.md) |
 | Tasks: Open Global Tasks | `tasksSidebar.openGlobalTasks` | Opens the shared local task file. | [Global tasks](13-global-tasks.md) |
-| Tasks: Create task | `tasksSidebar.createTask` | Appends a simple shell task after folder/label/command prompts. | [Commands and tasks.json](07-commands-settings-tasks-json.md) |
+| Tasks: Create task | `tasksSidebar.createTask` | Appends a simple shell task after choosing a storage target, label and command. | [Commands and tasks.json](07-commands-settings-tasks-json.md) |
 | Tasks: Toggle external task providers | `tasksSidebar.toggleExternalTasks` | Toggles external-provider visibility at workspace scope. | [Discovery](02-discovery-providers-identities.md) |
 
 ## Setting reference
@@ -27,8 +27,9 @@ This chapter is the compact lookup layer for the Tasks Sidebar handbook. It also
 | Open tasks.json | Board/empty state | Opens a folder task file | Use the card pencil for a specific definition |
 | Run | Task card | Executes current logical task | Duplicate live start is blocked |
 | Stop | Concrete live execution | Calls terminate on one TaskExecution | Confirmation still depends on VS Code events |
-| Restart | Task/live outcome | Safe stop-then-start or direct Run | Does not blindly overlap a live execution |
+| Restart | Task card | Requests a stop before starting a replacement for a live run | A stale run may still be executing |
 | Edit task definition | Workspace or global card | Opens its definition | External tasks have no guaranteed workspace file |
+| Move up / Move down | Task card | Reorders visible tasks and activates custom sorting | Parallel executions of one task move together |
 
 ## Runtime state reference
 
@@ -38,8 +39,8 @@ This chapter is the compact lookup layer for the Tasks Sidebar handbook. It also
 | Running | Concrete execution is currently represented live | Stop/Restart available |
 | Stopping | Termination requested | Waiting for confirmation; Stop disabled |
 | Waiting for task end | Process-end observed, task-end pending | Stop disabled; Restart can queue |
-| Success | Confirmed process-end with exit code 0 | Fresh measured success trains plan |
-| Failed | Confirmed non-zero exit code | Does not train plan |
+| Success | Task ended with exit code 0 and no confirmed stop | Fresh measured success trains plan |
+| Failed | Task ended with a non-zero exit code and no confirmed stop | Does not train plan |
 | Cancelled | Stop requested and task-end confirmed | Does not train plan |
 | Unknown | Terminal evidence insufficient | Never treated as success |
 | Stale | Execution no longer observable enough to decide | Not proof of termination |
@@ -59,25 +60,19 @@ This chapter is the compact lookup layer for the Tasks Sidebar handbook. It also
 
 ## Search targets
 
-Search is a case-insensitive substring across:
-
-- task name;
-- provider/source;
-- group;
-- workspace-folder name.
-
-The current UI label omits “folder” even though folder names are actually searchable.
+Search looks for a case-insensitive substring in the task name, provider, group, folder name or tags. Enable `.*` to match a JavaScript regular expression against each field independently. See [Search and sorting](05-search-filter-sort.md) for examples.
 
 ## Filter reference
 
 | Filter | Exact behavior |
 | --- | --- |
-| All tasks | No extra filter |
+| All tasks | Clears the status/provider restriction. Search and selected tags still apply. |
 | Running | `isRunning`, including stopping/waiting live states |
 | Failed | latest outcome = failed |
 | Completed | latest outcome = success |
 | Unknown / stale | unknown/stale outcome **or** unknown progress state |
-| External providers | source/provider is not Workspace |
+| External providers | Excludes Workspace and Tasks Sidebar global tasks. Enable external providers first. |
+| Tags | Requires every selected tag, ignoring case. Combines with search and the status/provider filter. |
 
 The Unknown/stale filter can therefore include a task that merely lacks a learned progress plan.
 
@@ -89,13 +84,14 @@ The Unknown/stale filter can therefore include a task that merely lacks a learne
 | Status | running → failed → unknown/stale → success → other | name/source/id/execution id |
 | Elapsed | current elapsed descending | name/source/id/execution id |
 | Folder | folder name ascending | name/source/id/execution id |
+| Custom (drag) | saved workspace order, then newly discovered tasks | name/source/id/execution id |
 
 ## Provider modes
 
 | Mode | Setting | Visible source policy |
 | --- | --- | --- |
-| Workspace-only | `includeExternalTasks=false` | Workspace tasks scoped to workspace folders |
-| External-enabled | `includeExternalTasks=true` | Workspace + provider/global tasks returned by VS Code |
+| Default | `includeExternalTasks=false` | Folder tasks, saved workspace tasks and [local global tasks](13-global-tasks.md) |
+| External-enabled | `includeExternalTasks=true` | Default sources plus npm, VS Code user tasks and other providers |
 | Partial fallback | aggregate discovery failed | Per-type fallback results remain visible with warning |
 
 Provider source is part of logical identity.
@@ -118,7 +114,9 @@ Provider source is part of logical identity.
 | Successful plan source | latest fresh measured successful duration |
 | Last-good snapshots | cached as idle/non-orphaned snapshots |
 | Active observations | persisted for reload/reconnect |
-| Search/filter/sort UI state | in-memory webview only; not workspaceState-persisted |
+| Search, regex mode and sort choice | Restored from webview state when the view is recreated |
+| Status and tag filters | Reset when the webview is recreated |
+| Custom task order | Saved in workspace state, independently of the selected sort |
 | Runtime execution ids | session-local; not durable across reload |
 
 ## Compatibility reference
@@ -136,8 +134,8 @@ Minimum VS Code version: **1.85.0**.
 
 ## Important lifecycle rules
 
-1. Exit code 0 with confirmed process evidence is success.
-2. Non-zero exit code is failure.
+1. When a task ends without a confirmed stop, exit code 0 means success.
+2. In the same circumstances, a non-zero exit code means failure.
 3. Missing exit/process evidence is never promoted to success.
 4. Confirmed user stop is cancellation.
 5. Unconfirmed stop can become stale.
@@ -153,6 +151,8 @@ Minimum VS Code version: **1.85.0**.
 15. Rename can retain history; behavior change starts new history.
 
 # Recipes
+
+Use these examples in a folder's `.vscode/tasks.json`. Merge individual task objects into the existing `tasks` array to keep your other tasks. Examples using npm require the corresponding scripts in your project's `package.json`. For personal commands across projects, see [Global tasks and inputs](13-global-tasks.md).
 
 ## Recipe 1: simple shell task
 
@@ -294,9 +294,9 @@ Scenario:
 3. extension marks restart requested and issues Stop;
 4. state becomes Stopping;
 5. pressing Restart again while already Stopping does not stack another request;
-6. once the old execution finalizes, the new run starts.
+6. when the old run finishes or becomes stale, the board checks for a live execution before attempting another start.
 
-If termination fails, restart intent is cleared and the error is shown.
+If termination fails, the board clears the restart request and shows an error. A stale record does not confirm that the process ended. Check Terminal before manually retrying.
 
 ## Recipe 8: reload while a task is running
 
@@ -367,7 +367,7 @@ Useful controls:
 - search `api` or `web`;
 - Sort: folder;
 - card Edit opens the owning root's task file;
-- board Open tasks.json/Create task without a card asks which root to use.
+- **Open tasks.json** asks which folder to use. **Create task** can also offer **Entire Workspace** in a saved workspace and **Global (user)** in a local window.
 
 ## Recipe 11: task rename without losing plan
 
@@ -400,7 +400,9 @@ If the board says some task providers could not be queried:
 
 Do not assume visible last-good/recovered tasks prove every provider is healthy.
 
-# Final edge-case audit
+# Historical edge-case audit
+
+The following record covers the original handbook work for issues #39–#52. Counts, open items and review instructions refer to that review. Use the reference above and the [current chapters](README.md) for later changes, including custom sorting, tags and global tasks.
 
 ## Audit basis
 

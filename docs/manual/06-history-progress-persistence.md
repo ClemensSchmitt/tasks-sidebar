@@ -30,7 +30,7 @@ Those timestamps are metadata for reconciliation. They are not used as a claim o
 
 A task's plan duration comes from the **latest successful measured duration**.
 
-If history contains:
+For example, the stored samples run from newest to oldest:
 
 ```text
 durations = [42s, 39s, 41s]
@@ -67,7 +67,7 @@ The count is retained in history and task snapshots. The current card UI does no
 
 A running task without a usable successful duration has `progressState = unknown`.
 
-The board shows **Learning duration** and uses indeterminate progress.
+The board shows **Learning duration** and uses indeterminate progress. A running background task shows **Runs continuously** instead.
 
 ### Measured
 
@@ -173,17 +173,22 @@ See [Compound tasks and dependencies](04-compound-tasks-dependencies.md).
 
 ## Persistence keys
 
-The extension stores three categories in VS Code `workspaceState`:
+The extension stores four categories in VS Code `workspaceState`:
 
 - `tasksSidebar.history`
 - `tasksSidebar.lastGoodSnapshots`
 - `tasksSidebar.activeObservations`
+- `tasksSidebar.customTaskOrder`
 
-These are extension metadata. The source of task definitions remains VS Code task configuration/providers.
+These records belong to the current workspace. [Global tasks](13-global-tasks.md) share their definitions across local windows, but their history and card order are specific to each workspace.
+
+### Custom order
+
+The board saves an ordered list of logical task IDs when you move cards. Switching sort modes keeps the list available. See [custom sorting](05-search-filter-sort.md#sort-custom-drag).
 
 ### History
 
-Stores outcomes, successful durations, last run duration, exit code and retention metadata.
+Stores the latest outcome, exit code when known, successful duration samples, successful run count and retention metadata. The saved duration is the last measured success, even when the most recent attempt failed.
 
 ### Last-good snapshots
 

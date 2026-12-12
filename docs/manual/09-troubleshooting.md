@@ -10,7 +10,7 @@ Before destructive actions:
 2. use **Retry** or **Tasks: Refresh**;
 3. inspect `.vscode/tasks.json` diagnostics;
 4. inspect VS Code's Task/Terminal/Output surfaces;
-5. note the board's version, host and provider labels;
+5. note the version beside **Tasks**, the provider on the card and the host in any diagnostic message;
 6. preserve the smallest reproducible task definition.
 
 Do not delete workspace files, history or extension data as a default troubleshooting step.
@@ -19,17 +19,7 @@ Do not delete workspace files, history or extension data as a default troublesho
 
 ### No workspace is open
 
-Symptom:
-
-```text
-No workspace is open. Open a workspace and try again.
-```
-
-Recovery:
-
-1. open a folder/workspace in VS Code;
-2. open the Tasks view;
-3. choose Refresh.
+Open the project folder or saved workspace to see its tasks, then choose **Tasks: Refresh**. A local window can also show [global tasks](13-global-tasks.md) with no folder open. An empty window alone does not indicate a discovery error.
 
 ### Workspace has no tasks
 
@@ -57,7 +47,15 @@ Check:
 
 Saving `.vscode/tasks.json` triggers refresh automatically; explicit Refresh is also available.
 
-For multi-root workspaces, verify the correct folder.
+In a saved workspace, also check the nested `tasks.tasks` array in the `.code-workspace` file. If the board says **Waiting for tasks from…**, discovery retries automatically. Check the named folders if the warning persists.
+
+## A global task is missing
+
+1. Open a local VS Code window. WSL, Remote SSH and Dev Containers cannot load the local Tasks Sidebar file.
+2. Run **Tasks: Open Global Tasks**. A **No Global Tasks file** warning refers to this personal file. You can still run existing workspace tasks.
+3. Check for version `2.0.0`, a `tasks` array and unique labels. Save the file, select **All tasks**, clear the search and tag filters, then refresh.
+
+If a task appears but fails to launch, check workspace trust and any [input definitions or folder variables](13-global-tasks.md).
 
 ## An npm/provider task is missing
 
@@ -121,20 +119,12 @@ Do not copy the file to a local path just to make the extension work in a remote
 
 ## Create task fails
 
-Possible causes:
+Read the file location and reason in the error message. Canceling a prompt leaves the file unchanged.
 
-- no workspace open;
-- canceled folder/input selection;
-- malformed JSONC;
-- top-level `tasks` is absent/not an array;
-- file/directory write permission failure;
-- remote filesystem issue.
-
-The error message is:
-
-**The task could not be created. Check tasks.json permissions and JSON syntax.**
-
-Create task preserves JSONC comments. Save any pending edits before trying again.
+- Save pending edits and check that the target file is writable. If the file changed during creation, review its latest contents before retrying.
+- Fix malformed JSONC or duplicate properties. Use version `2.0.0` if a version is present. Create task preserves comments and initializes missing sections.
+- Check that an existing task list is an array. A saved workspace stores it under `tasks.tasks`. Folder and global files use a top-level `tasks` array.
+- Choose a unique label for a global task. For remote files, check the connection and permissions on the remote host.
 
 See [Commands, settings and tasks.json](07-commands-settings-tasks-json.md).
 
@@ -312,7 +302,7 @@ Install/use a supported VS Code version rather than bypassing the guard.
 For WSL, Dev Containers and Remote SSH:
 
 - confirm the extension is installed in the active remote workspace host;
-- confirm the board header says `Remote · <name>`;
+- check for `Remote · <name>` in diagnostics when available. The board header shows a task count;
 - verify Node/commands required by your task exist remotely;
 - inspect the remote workspace task file, not a local copy;
 - distinguish a real disconnect from Developer: Reload Window.
@@ -385,7 +375,7 @@ Remove:
 - private file paths;
 - customer data.
 
-The repository/issue tracker is currently private, so external users cannot submit there until public access exists. No public support email or Marketplace support channel is currently configured.
+The [GitHub issue tracker](https://github.com/ClemensSchmitt/tasks-sidebar/issues) is public. Review your report for sensitive information before posting.
 
 ## Useful evidence without over-collecting
 
@@ -404,4 +394,5 @@ Avoid posting full logs/workspaces when a small reproduction is enough.
 - [Lifecycle](03-execution-lifecycle.md)
 - [Commands/tasks.json](07-commands-settings-tasks-json.md)
 - [Output/terminal](08-output-terminal.md)
+- [Global tasks and inputs](13-global-tasks.md)
 - [Compatibility/remote](11-compatibility-remote.md)
