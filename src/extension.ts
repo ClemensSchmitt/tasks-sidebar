@@ -1,9 +1,10 @@
 import * as vscode from 'vscode';
+import { randomUUID } from 'node:crypto';
 import { watchFile, unwatchFile, promises as fs } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname } from 'node:path';
 import { EMPTY_TASK_FILE, GLOBAL_TASK_SOURCE, GLOBAL_TASK_TYPE, globalTaskPath, parseGlobalTasks, promptGlobalInputs, resolveGlobalExecution, type GlobalTask } from './globalTasks';
-import { applyTaskExecutionEvent, calculateElapsedMs, calculatePlanDuration, calculateProgressPercent, calculateProgressState, classifyDiscoveryFailure, createHistoryMigrationSuffix, createHistoryTaskId, createLegacyTaskId, createLogicalTaskId, isCurrentRefresh, isSupportedVSCodeVersion, isWorkspaceFolderVisible, missingWorkspaceTaskFolders, observationKey, appendShellTask, findTaskDefinitionRange, parseJsonc, parseTaskDocument, parseTaskDependencySpecs, parseTaskProviderTypes, parseTaskTags, reconcilePersistedObservations, resolveDependencyState, resolveTaskOutcome, selectHistoryKey, selectRecentHistoryKeys, shouldAllowStart, shouldCountSuccessfulRun, shouldScheduleStaleCheck, type DependencyOrder, type DependencyState, type PersistedTaskObservation, type ProgressState, type TaskDependencySpec, type TaskExecutionLifecycle, type TaskOutcome } from './runtime';
+import { applyTaskExecutionEvent, calculateElapsedMs, calculatePlanDuration, calculateProgressPercent, calculateProgressState, classifyDiscoveryFailure, compileTaskSearchRegex, createHistoryMigrationSuffix, createHistoryTaskId, createLegacyTaskId, createLogicalTaskId, isCurrentRefresh, isSupportedVSCodeVersion, isWorkspaceFolderVisible, missingWorkspaceTaskFolders, observationKey, appendShellTask, findTaskDefinitionRange, parseJsonc, parseTaskDocument, parseTaskDependencySpecs, parseTaskProviderTypes, parseTaskTags, reconcilePersistedObservations, resolveDependencyState, resolveTaskOutcome, selectHistoryKey, selectRecentHistoryKeys, shouldAllowStart, shouldCountSuccessfulRun, shouldScheduleStaleCheck, type DependencyOrder, type DependencyState, type PersistedTaskObservation, type ProgressState, type TaskDependencySpec, type TaskExecutionLifecycle, type TaskOutcome } from './runtime';
 
 type TaskLifecycle = TaskExecutionLifecycle;
 type TaskHistory = {
@@ -116,6 +117,102 @@ type PersistedActiveObservation = PersistedTaskObservation & {
 const HISTORY_KEY = 'tasksSidebar.history';
 const LAST_GOOD_KEY = 'tasksSidebar.lastGoodSnapshots';
 const CUSTOM_ORDER_KEY = 'tasksSidebar.customTaskOrder';
+const TASK_VIEWS_KEY = 'tasksSidebar.taskViews';
+const DEFAULT_VIEW_NAME = 'Default view';
+const STATUS_CHOICES = [
+  ['all', 'All tasks'], ['running', 'Running'], ['failed', 'Failed'], ['completed', 'Completed'],
+  ['unknown', 'Unknown / stale'], ['external', 'External providers']
+] as const;
+const SORT_CHOICES = [
+  ['name', 'Sort: name'], ['status', 'Sort: status'], ['elapsed', 'Sort: elapsed'],
+  ['folder', 'Sort: folder'], ['custom', 'Sort: custom (drag)']
+] as const;
+type ViewControls = {
+  query: string;
+  regexEnabled: boolean;
+  selectedFilter: typeof STATUS_CHOICES[number][0];
+  selectedSort: typeof SORT_CHOICES[number][0];
+  selectedTags: string[];
+};
+type SavedTaskView = { id: string; name: string; controls: ViewControls };
+type TaskViewsState = { views: SavedTaskView[]; activeId: string };
+const DEFAULT_VIEW: ViewControls = {
+  query: '', regexEnabled: false, selectedFilter: 'all', selectedSort: 'name', selectedTags: []
+};
+
+function readViewControls(value: unknown): ViewControls {
+  if (!value || typeof value !== 'object') throw new Error('Invalid task view controls.');
+  const { query, regexEnabled, selectedFilter, selectedSort, selectedTags } = value as Partial<ViewControls>;
+  if (typeof query !== 'string' || typeof regexEnabled !== 'boolean' ||
+      selectedFilter === undefined || !STATUS_CHOICES.some(([key]) => key === selectedFilter) ||
+      selectedSort === undefined || !SORT_CHOICES.some(([key]) => key === selectedSort) ||
+      !Array.isArray(selectedTags) || !selectedTags.every(tag => typeof tag === 'string' && tag.trim())) {
+    throw new Error('Invalid task view controls.');
+  }
+  if (regexEnabled) {
+    try {
+      compileTaskSearchRegex(query);
+    } catch {
+      throw new Error('Correct the regular expression before saving this view.');
+    }
+  }
+  return {
+    query, regexEnabled, selectedFilter, selectedSort,
+    selectedTags: [...new Set(selectedTags.map(tag => tag.trim().toLocaleLowerCase()))].sort()
+  };
+}
+
+function readViewName(value: unknown, views: SavedTaskView[], exceptId?: string): string {
+  const name = typeof value === 'string' ? value.trim() : '';
+  if (!name) throw new Error('Enter a view name.');
+  const key = name.toLowerCase();
+  if (key === DEFAULT_VIEW_NAME.toLowerCase() ||
+      views.some(view => view.id !== exceptId && view.name.toLowerCase() === key)) {
+    throw new Error('A view with that name already exists.');
+  }
+  return name;
+}
+
+function readTaskViews(value: unknown): TaskViewsState {
+  const views: SavedTaskView[] = [];
+  if (!value || typeof value !== 'object') return { views, activeId: '' };
+  const { views: storedViews, activeId } = value as Partial<TaskViewsState>;
+  if (Array.isArray(storedViews)) {
+    for (const entry of storedViews) {
+      if (!entry || typeof entry.id !== 'string' || !entry.id || views.some(view => view.id === entry.id)) continue;
+      try {
+        views.push({ id: entry.id, name: readViewName(entry.name, views), controls: readViewControls(entry.controls) });
+      } catch {
+        // A malformed entry should not prevent the remaining views from loading.
+      }
+    }
+  }
+  return { views, activeId: views.find(view => view.id === activeId)?.id ?? '' };
+}
+
+function changeTaskViews(state: TaskViewsState, value: unknown): { state: TaskViewsState; apply: boolean } {
+  if (!value || typeof value !== 'object') throw new Error('Invalid task view action.');
+  const { action, id, name, controls } = value as Record<string, unknown>;
+  const { views, activeId } = state;
+  if (action === 'create') {
+    const view = { id: randomUUID(), name: readViewName(name, views), controls: readViewControls(controls) };
+    return { state: { views: [...views, view], activeId: view.id }, apply: true };
+  }
+  const target = views.find(view => view.id === id);
+  if (action === 'select' && (id === '' || target)) {
+    return { state: { views, activeId: target?.id ?? '' }, apply: true };
+  }
+  if (!target) throw new Error('This task view is no longer available.');
+  if (action === 'delete') {
+    const apply = activeId === target.id;
+    return { state: { views: views.filter(view => view !== target), activeId: apply ? '' : activeId }, apply };
+  }
+  const updated = { ...target };
+  if (action === 'rename') updated.name = readViewName(name, views, target.id);
+  else if (action === 'update' && target.id === activeId) updated.controls = readViewControls(controls);
+  else throw new Error('Invalid task view action.');
+  return { state: { views: views.map(view => view === target ? updated : view), activeId }, apply: false };
+}
 const ACTIVE_OBSERVATIONS_KEY = 'tasksSidebar.activeObservations';
 const MAX_HISTORY_ENTRIES = 20;
 const MAX_HISTORY_RECORDS = 200;
@@ -186,6 +283,8 @@ export class TaskBoard {
   private readonly globalStartTimers = new Map<string, NodeJS.Timeout>();
   private readonly history: Record<string, TaskHistory>;
   private customTaskOrder: string[];
+  private taskViews: TaskViewsState;
+  private taskViewWrites = Promise.resolve();
   private nextExecutionNumber = 1;
   private refreshRevision = 0;
   private lastPublishedSnapshots: TaskSnapshot[] = [];
@@ -201,6 +300,7 @@ export class TaskBoard {
   private globalTasks = new Map<string, GlobalTask>();
 
   constructor(private readonly context: vscode.ExtensionContext) {
+    this.taskViews = readTaskViews(context.workspaceState.get<unknown>(TASK_VIEWS_KEY));
     const savedOrder = context.workspaceState.get<unknown>(CUSTOM_ORDER_KEY, []);
     this.customTaskOrder = Array.isArray(savedOrder)
       ? [...new Set(savedOrder.filter((id): id is string => typeof id === 'string' && id.trim().length > 0))].slice(0, 10000)
@@ -230,6 +330,22 @@ export class TaskBoard {
 
   getCustomTaskOrder(): string[] {
     return [...this.customTaskOrder];
+  }
+
+  async getTaskViews(): Promise<TaskViewsState> {
+    await this.taskViewWrites;
+    return this.taskViews;
+  }
+
+  updateTaskViews(action: unknown): Promise<{ state: TaskViewsState; apply: boolean }> {
+    const write = this.taskViewWrites.then(async () => {
+      const result = changeTaskViews(this.taskViews, action);
+      await this.context.workspaceState.update(TASK_VIEWS_KEY, result.state);
+      this.taskViews = result.state;
+      return result;
+    });
+    this.taskViewWrites = write.then(() => {}, () => {});
+    return write;
   }
 
   async updateCustomTaskOrder(value: unknown): Promise<void> {
@@ -1493,6 +1609,7 @@ export class TaskBoardView implements vscode.WebviewViewProvider {
   private view?: vscode.WebviewView;
   private pending?: TaskSnapshot[];
   private pendingWarning?: string;
+  private readonly viewSession = randomUUID();
 
   constructor(
     private readonly extensionUri: vscode.Uri,
@@ -1505,11 +1622,11 @@ export class TaskBoardView implements vscode.WebviewViewProvider {
     this.view = view;
     view.webview.options = { enableScripts: true, localResourceRoots: [this.extensionUri] };
     view.webview.html = createTaskBoardHtml(this.extensionVersion, this.host);
-    view.webview.onDidReceiveMessage(message => this.handleWebviewMessage(message));
+    view.webview.onDidReceiveMessage(message => this.handleWebviewMessage(message, view.webview));
     if (this.pending) this.render(this.pending, this.pendingWarning);
   }
 
-  private async handleWebviewMessage(message: unknown): Promise<void> {
+  private async handleWebviewMessage(message: unknown, webview: vscode.Webview): Promise<void> {
     try {
       if (!message || typeof message !== 'object' || !('command' in message) || typeof message.command !== 'string') {
         throw new Error('The sidebar sent an invalid action.');
@@ -1529,7 +1646,26 @@ export class TaskBoardView implements vscode.WebviewViewProvider {
         case 'stop': await this.board.stop(requiredId()); break;
         case 'restart': await this.board.restart(requiredId()); break;
         case 'refresh': await this.board.refresh(); break;
-        case 'ready': if (this.pending) this.render(this.pending, this.pendingWarning); break;
+        case 'ready': {
+          const state = await this.board.getTaskViews?.();
+          if (state) await webview.postMessage({ command: 'taskViews', state, session: this.viewSession });
+          if (this.pending) this.render(this.pending, this.pendingWarning);
+          break;
+        }
+        case 'changeTaskViews': {
+          let result;
+          try {
+            result = await this.board.updateTaskViews('change' in message ? message.change : undefined);
+          } catch (error) {
+            await webview.postMessage({
+              command: 'taskViewError',
+              message: error instanceof Error ? error.message : 'The task view could not be saved.'
+            });
+            break;
+          }
+          await webview.postMessage({ command: 'taskViews', ...result });
+          break;
+        }
         case 'saveOrder': await this.board.updateCustomTaskOrder('order' in message ? message.order : undefined); break;
         case 'edit': await this.board.openTasksJson(optionalId()); break;
         case 'create': await this.board.createTask(); break;
@@ -1742,6 +1878,25 @@ export function createTaskBoardHtml(extensionVersion: string, hostLabel: string)
     .primary { background: color-mix(in srgb, var(--violet) 16%, transparent); color: var(--violet); }
     .primary:hover { background: color-mix(in srgb, var(--violet) 27%, transparent); }
     .board-tools { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin: 0 0 10px; }
+    .saved-views { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px; container-type: inline-size; position: relative; z-index: 3; }
+    #viewActionsPopover { right: 0; left: auto; }
+    .view-name { display: flex; align-items: center; gap: 5px; min-width: 0; }
+    #viewDirty { color: currentColor; font-weight: bold; }
+    .view-option { display: block; width: 100%; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .view-option[hidden] { display: none; }
+    .view-option[aria-current="true"] { font-weight: bold; }
+    .view-option:focus-visible { outline-offset: -2px; }
+    .view-menu-footer { border-top: 1px solid var(--dropdown-border); margin-top: 4px; padding-top: 4px; }
+    .view-dialog { width: min(360px, calc(100% - 24px)); max-height: calc(100% - 24px); padding: 14px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: var(--surface-raised); }
+    .view-dialog::backdrop { background: color-mix(in srgb, CanvasText 30%, transparent); }
+    .view-dialog h2 { font-size: 15px; margin: 0 0 10px; overflow-wrap: anywhere; }
+    .view-dialog .search, .view-dialog select { width: 100%; margin-top: 4px; }
+    .view-dialog select { font: inherit; color: var(--ink); background: var(--surface); }
+    .view-dialog dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 10px; }
+    .view-dialog dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .view-dialog-actions { display: flex; justify-content: flex-end; gap: 5px; margin-top: 10px; }
+    .view-error { color: var(--danger); overflow-wrap: anywhere; }
+    .view-error:empty { display: none; }
     .search-wrap { position: relative; min-width: 0; display: flex; align-items: center; }
     .search-wrap .search { width: 100%; padding-right: 40px; }
     /* Reserve input space for the regex toggle; type=text avoids Chromium's native search clear icon. */
@@ -1851,7 +2006,7 @@ export function createTaskBoardHtml(extensionVersion: string, hostLabel: string)
     .restart { color: var(--violet); }
     .high-contrast { border-color: var(--focus); }
     @media (forced-colors: active) {
-      body, .task, .empty-card, .search, .tag, .dropdown-trigger, .dropdown-panel { color: CanvasText; border-color: CanvasText; background: Canvas; }
+      body, .task, .empty-card, .search, .tag, .dropdown-trigger, .dropdown-panel, .view-dialog { color: CanvasText; border-color: CanvasText; background: Canvas; }
       button, input, .meta, .sub, .host, .empty-hint { color: CanvasText; }
       button:focus-visible, input:focus-visible, #list:focus-visible, .task:focus-visible { outline: 2px solid Highlight; }
       .dropdown-trigger:disabled, .dropdown-option:has(input:disabled) { color: GrayText; }
@@ -1881,20 +2036,51 @@ export function createTaskBoardHtml(extensionVersion: string, hostLabel: string)
     <div class="actions" role="group" aria-label="Task actions"><button type="button" id="refresh" title="Refresh tasks" aria-label="Refresh tasks">↻</button><button type="button" id="create" class="primary" title="Create task" aria-label="Create task">＋</button><button type="button" id="edit" class="primary" title="Open tasks.json" aria-label="Open tasks.json">✎</button></div>
   </div>
   <div class="board-tools" role="group" aria-label="Task board controls">
+    <div class="saved-views">
+      <div id="savedViewPicker" class="dropdown">
+        <button id="savedViewSummary" class="dropdown-trigger" type="button" aria-expanded="false" aria-controls="savedViewPopover" aria-haspopup="dialog" aria-labelledby="viewLabel viewName" aria-describedby="viewChangeStatus" disabled>
+          <span class="view-name"><span id="viewLabel" class="sr-only">Task view</span><span id="viewName" class="dropdown-value">${DEFAULT_VIEW_NAME}</span><span id="viewDirty" aria-hidden="true" hidden>•</span></span><span class="dropdown-chevron" aria-hidden="true"></span>
+        </button>
+        <div id="savedViewPopover" class="dropdown-panel" role="dialog" aria-label="Task views" hidden>
+          <div id="viewOptions" class="dropdown-options"></div>
+          <div class="view-menu-footer"><button id="saveCurrentView" class="view-option" type="button">＋ Save current view…</button><button id="manageViews" class="view-option" type="button">Manage views…</button></div>
+        </div>
+      </div>
+      <div id="viewActionsPicker" class="dropdown">
+        <button id="viewActionsSummary" class="dropdown-trigger" type="button" aria-label="Task view actions" aria-expanded="false" aria-controls="viewActionsPopover" aria-haspopup="dialog" disabled>…</button>
+        <div id="viewActionsPopover" class="dropdown-panel" role="dialog" aria-label="Task view actions" hidden>
+          <button id="updateSavedView" class="view-option" type="button" hidden>Update view</button>
+          <button id="saveViewAs" class="view-option" type="button">Save as new view…</button>
+          <button id="restoreViewControls" class="view-option" type="button" hidden>Reset changes</button>
+        </div>
+      </div>
+      <span id="viewChangeStatus" class="sr-only" role="status"></span>
+    </div>
+    <div id="viewActionError" class="view-error" role="alert"></div>
     <div class="search-wrap"><input id="search" class="search" type="text" placeholder="Search tasks, tags, sources, groups…" aria-label="Search tasks, tags, sources, groups" aria-describedby="searchError"><button id="regexToggle" type="button" aria-label="Use Regular Expression" title="Use Regular Expression" aria-pressed="false">.*</button></div>
     <div id="searchError" role="alert" aria-live="polite"></div>
     <div class="view-options">
-      ${singleChoiceDropdown('filter', 'Filter tasks', [
-        ['all', 'All tasks'], ['running', 'Running'], ['failed', 'Failed'], ['completed', 'Completed'],
-        ['unknown', 'Unknown / stale'], ['external', 'External providers']
-      ])}
+      ${singleChoiceDropdown('filter', 'Filter tasks', STATUS_CHOICES)}
       <div id="tagPicker" class="dropdown"><button id="tagSummary" class="dropdown-trigger" type="button" aria-expanded="false" aria-controls="tagPopover" aria-haspopup="dialog"><span class="dropdown-value">Tags</span><span class="dropdown-chevron" aria-hidden="true"></span></button><div id="tagPopover" class="dropdown-panel" role="dialog" aria-label="Tags" hidden><div id="tagFilter" class="dropdown-options" role="group" aria-label="Filter tasks by tags"></div><button id="clearTags" type="button">Clear tags</button></div></div>
-      ${singleChoiceDropdown('sort', 'Sort tasks', [
-        ['name', 'Sort: name'], ['status', 'Sort: status'], ['elapsed', 'Sort: elapsed'],
-        ['folder', 'Sort: folder'], ['custom', 'Sort: custom (drag)']
-      ])}
+      ${singleChoiceDropdown('sort', 'Sort tasks', SORT_CHOICES)}
     </div>
   </div>
+  <dialog id="viewDialog" class="view-dialog" aria-labelledby="viewDialogTitle">
+    <form id="viewForm">
+      <h2 id="viewDialogTitle"></h2>
+      <div id="viewNameField"><label for="viewNameInput">View name</label><input id="viewNameInput" class="search" type="text"></div>
+      <dl id="viewReview"></dl>
+      <div id="manageViewFields" hidden><label for="manageViewList">Saved views</label><select id="manageViewList" size="5"></select></div>
+      <p id="noSavedViews" hidden>No saved views yet.</p>
+      <p id="viewDialogError" class="view-error" role="alert"></p>
+      <div class="view-dialog-actions">
+        <button id="viewDialogBack" type="button">Cancel</button>
+        <button id="renameView" type="button" hidden>Rename…</button>
+        <button id="deleteView" type="button" hidden>Delete…</button>
+        <button id="confirmView" class="primary" type="submit">Save</button>
+      </div>
+    </form>
+  </dialog>
   <div id="announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
   <div id="warning"></div>
   <main id="list" tabindex="-1" aria-label="Task board" aria-live="off" aria-busy="true"><div class="empty"><strong>Loading tasks…</strong>Looking for tasks from .vscode/tasks.json.</div></main>
@@ -1914,6 +2100,17 @@ export function createTaskBoardHtml(extensionVersion: string, hostLabel: string)
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let allTasks = [];
     const savedSearch = vscode.getState?.() || {};
+    const defaultView = ${JSON.stringify(DEFAULT_VIEW)};
+    const defaultViewName = ${JSON.stringify(DEFAULT_VIEW_NAME)};
+    const byId = id => document.getElementById(id);
+    const viewDialog = byId('viewDialog');
+    let taskViews = { views: [], activeId: '' };
+    let viewSession;
+    let pendingViewChange = false;
+    let dialogMode;
+    let dialogView;
+    let dialogControls;
+    let dialogTrigger;
     let query = typeof savedSearch.query === 'string' ? savedSearch.query : '';
     let regexEnabled = savedSearch.regexEnabled === true;
     if (search) search.value = query;
@@ -1948,7 +2145,60 @@ export function createTaskBoardHtml(extensionVersion: string, hostLabel: string)
     document.getElementById('create')?.addEventListener('click', () => vscode.postMessage({ command: 'create' }));
     document.getElementById('edit')?.addEventListener('click', () => vscode.postMessage({ command: 'edit' }));
     function persistSearch() {
-      vscode.setState?.({ ...savedSearch, query, regexEnabled, selectedSort });
+      vscode.setState?.({ ...currentViewControls(), session: viewSession, activeId: taskViews.activeId });
+    }
+    function currentViewControls() {
+      return { query, regexEnabled, selectedFilter, selectedSort, selectedTags: [...selectedTags].sort() };
+    }
+    function activeView() {
+      return taskViews.views.find(view => view.id === taskViews.activeId);
+    }
+    function savedControls() {
+      return activeView()?.controls || defaultView;
+    }
+    function applyViewControls(controls) {
+      ({ query, regexEnabled, selectedFilter, selectedSort } = controls);
+      selectedTags = [...controls.selectedTags];
+      search.value = query;
+      syncRegexToggle();
+      syncChoice(filter, 'filterValue', selectedFilter);
+      syncChoice(sort, 'sortValue', selectedSort);
+      controlsChanged();
+    }
+    function controlsChanged() {
+      byId('viewActionError').textContent = '';
+      persistSearch();
+      syncViewActions();
+      if (receivedInitialSnapshot) render(allTasks);
+    }
+    function syncViewActions() {
+      const current = currentViewControls();
+      const saved = savedControls();
+      const dirty = Object.keys(defaultView).some(key => JSON.stringify(current[key]) !== JSON.stringify(saved[key]));
+      const status = dirty ? 'Unsaved changes' : '';
+      byId('viewDirty').hidden = !dirty;
+      if (byId('viewChangeStatus').textContent !== status) byId('viewChangeStatus').textContent = status;
+      byId('updateSavedView').hidden = !dirty || !taskViews.activeId;
+      byId('restoreViewControls').hidden = !dirty;
+    }
+    function syncViewSelector() {
+      const name = activeView()?.name || defaultViewName;
+      byId('viewName').textContent = name;
+      byId('viewName').title = name;
+      byId('updateSavedView').textContent = 'Update “' + name + '”';
+      const choices = [{ id: '', name: defaultViewName }, ...taskViews.views];
+      byId('viewOptions').innerHTML = choices.map(view => {
+        const selected = view.id === taskViews.activeId;
+        return '<button class="view-option" type="button" data-view-id="' + escapeHtml(view.id) + '"' +
+          (selected ? ' aria-current="true"><span aria-hidden="true">✓ </span>' : '>') +
+          escapeHtml(view.name) + '</button>';
+      }).join('');
+      byId('savedViewSummary').disabled = false;
+      byId('viewActionsSummary').disabled = false;
+    }
+    function syncRegexToggle() {
+      regexToggle.setAttribute('aria-pressed', String(regexEnabled));
+      regexToggle.title = regexEnabled ? 'Use Regular Expression (enabled)' : 'Use Regular Expression';
     }
     function displayRegexError(message) {
       searchError.textContent = message;
@@ -1959,13 +2209,11 @@ export function createTaskBoardHtml(extensionVersion: string, hostLabel: string)
       if (value.length > 256) throw new Error('Regular expression is too long (maximum 256 characters).');
       return new RegExp(value, 'i');
     }
-    search?.addEventListener('input', () => { query = search.value; persistSearch(); render(allTasks); });
+    search?.addEventListener('input', () => { query = search.value; controlsChanged(); });
     regexToggle?.addEventListener('click', () => {
       regexEnabled = !regexEnabled;
-      regexToggle.setAttribute('aria-pressed', String(regexEnabled));
-      regexToggle.title = regexEnabled ? 'Use Regular Expression (enabled)' : 'Use Regular Expression';
-      persistSearch();
-      render(allTasks);
+      syncRegexToggle();
+      controlsChanged();
     });
     let activeDropdown;
     function closeDropdown(restoreFocus = false) {
@@ -1990,7 +2238,8 @@ export function createTaskBoardHtml(extensionVersion: string, hostLabel: string)
         activeDropdown = dropdown;
         panel.hidden = false;
         trigger.setAttribute('aria-expanded', 'true');
-        (panel.querySelector('input:checked:not(:disabled)') || panel.querySelector('input:not(:disabled), button:not(:disabled)'))?.focus();
+        (panel.querySelector('input:checked:not(:disabled), button[aria-current="true"]') ||
+          panel.querySelector('input:not(:disabled), button:not(:disabled):not([hidden])'))?.focus();
       });
       if (singleChoice) {
         panel.addEventListener('click', event => {
@@ -2010,6 +2259,19 @@ export function createTaskBoardHtml(extensionVersion: string, hostLabel: string)
     wireDropdown('filter', true);
     wireDropdown('tag', false);
     wireDropdown('sort', true);
+    for (const id of ['savedView', 'viewActions']) {
+      wireDropdown(id, false);
+      byId(id + 'Popover').addEventListener('keydown', event => {
+        const direction = { ArrowUp: -1, ArrowDown: 1 }[event.key];
+        if (!direction && event.key !== 'Home' && event.key !== 'End') return;
+        const buttons = Array.from(event.currentTarget.querySelectorAll('button:not([hidden]):not(:disabled)'));
+        const index = buttons.indexOf(event.target);
+        const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 :
+          (index + direction + buttons.length) % buttons.length;
+        buttons[next]?.focus();
+        event.preventDefault();
+      });
+    }
     function closeDropdownFromOutside(event) {
       if (activeDropdown && !activeDropdown.picker.contains(event.target)) closeDropdown();
     }
@@ -2039,19 +2301,132 @@ export function createTaskBoardHtml(extensionVersion: string, hostLabel: string)
     filter?.addEventListener('change', event => {
       selectedFilter = event.target.value;
       syncChoice(filter, 'filterValue', selectedFilter);
-      render(allTasks);
+      controlsChanged();
     });
     tagFilter?.addEventListener('change', () => {
       selectedTags = Array.from(tagFilter.querySelectorAll('input:checked'), input => input.value);
-      render(allTasks);
+      controlsChanged();
     });
-    document.getElementById('clearTags')?.addEventListener('click', () => { selectedTags = []; render(allTasks); });
+    byId('clearTags')?.addEventListener('click', () => { selectedTags = []; controlsChanged(); });
     sort?.addEventListener('change', event => {
       selectedSort = event.target.value;
       syncChoice(sort, 'sortValue', selectedSort);
-      persistSearch();
-      render(allTasks);
+      controlsChanged();
     });
+
+    function requestViewChange(change) {
+      if (pendingViewChange) return;
+      pendingViewChange = true;
+      byId('viewActionError').textContent = '';
+      byId('viewDialogError').textContent = '';
+      if (viewDialog.open) viewDialog.setAttribute('aria-busy', 'true');
+      vscode.postMessage({ command: 'changeTaskViews', change });
+    }
+    function openViewDialog(mode, view) {
+      if (pendingViewChange) return;
+      const fromManage = viewDialog.open;
+      if (!fromManage) dialogTrigger = activeDropdown?.trigger;
+      closeDropdown(true);
+      dialogMode = mode;
+      dialogView = view;
+      const manage = mode === 'manage';
+      const create = mode === 'create';
+      const nameField = create || mode === 'rename';
+      const nameInput = byId('viewNameInput');
+      const list = byId('manageViewList');
+      byId('viewDialogTitle').textContent = manage ? 'Manage views' : create ? 'Save current view' :
+        (mode === 'rename' ? 'Rename “' : 'Delete “') + view.name + '”';
+      byId('viewNameField').hidden = !nameField;
+      nameInput.value = mode === 'rename' ? view.name : '';
+      byId('viewReview').hidden = !create;
+      if (create) {
+        dialogControls = currentViewControls();
+        const rows = [
+          ['Search', dialogControls.query || 'None'],
+          ['Regular expression', dialogControls.regexEnabled ? 'On' : 'Off'],
+          ['Status', byId('filterValue').textContent],
+          ['Tags', dialogControls.selectedTags.join(', ') || 'None'],
+          ['Sort', byId('sortValue').textContent.replace('Sort: ', '')]
+        ];
+        byId('viewReview').innerHTML = rows.map(([label, value]) => '<dt>' + label + '</dt><dd>' + escapeHtml(value) + '</dd>').join('');
+      }
+      const hasViews = taskViews.views.length > 0;
+      byId('manageViewFields').hidden = !manage || !hasViews;
+      byId('noSavedViews').hidden = !manage || hasViews;
+      byId('renameView').hidden = byId('deleteView').hidden = !manage || !hasViews;
+      if (manage) {
+        list.innerHTML = taskViews.views.map(view => '<option value="' + escapeHtml(view.id) + '">' +
+          escapeHtml(view.name) + '</option>').join('');
+        list.value = view?.id || taskViews.activeId || taskViews.views[0]?.id || '';
+      }
+      byId('viewDialogBack').textContent = manage ? 'Close' : 'Cancel';
+      byId('confirmView').hidden = manage;
+      byId('confirmView').textContent = mode === 'delete' ? 'Delete' : 'Save';
+      byId('viewDialogError').textContent = '';
+      if (!fromManage) viewDialog.showModal();
+      (nameField ? nameInput : manage && hasViews ? list : byId('viewDialogBack')).focus();
+      if (nameField) nameInput.select();
+    }
+    byId('viewOptions').addEventListener('click', event => {
+      const choice = event.target.closest('button[data-view-id]');
+      if (!choice) return;
+      closeDropdown(true);
+      requestViewChange({ action: 'select', id: choice.dataset.viewId });
+    });
+    byId('saveCurrentView').addEventListener('click', () => openViewDialog('create'));
+    byId('saveViewAs').addEventListener('click', () => openViewDialog('create'));
+    byId('manageViews').addEventListener('click', () => openViewDialog('manage'));
+    byId('updateSavedView').addEventListener('click', () => {
+      closeDropdown(true);
+      requestViewChange({ action: 'update', id: taskViews.activeId, controls: currentViewControls() });
+    });
+    byId('restoreViewControls').addEventListener('click', () => {
+      closeDropdown(true);
+      if (!pendingViewChange) applyViewControls(savedControls());
+    });
+    for (const mode of ['rename', 'delete']) {
+      byId(mode + 'View').addEventListener('click', () => {
+        const view = taskViews.views.find(view => view.id === byId('manageViewList').value);
+        if (view) openViewDialog(mode, view);
+      });
+    }
+    byId('viewDialogBack').addEventListener('click', () => {
+      if (pendingViewChange) return;
+      if (dialogMode === 'create' || dialogMode === 'manage') viewDialog.close();
+      else openViewDialog('manage', dialogView);
+    });
+    viewDialog.addEventListener('cancel', event => {
+      if (pendingViewChange) event.preventDefault();
+    });
+    viewDialog.addEventListener('close', () => dialogTrigger?.focus());
+    byId('viewForm').addEventListener('submit', event => {
+      event.preventDefault();
+      if (dialogMode === 'manage') return;
+      requestViewChange({
+        action: dialogMode, id: dialogView?.id, name: byId('viewNameInput').value, controls: dialogControls
+      });
+    });
+
+    function receiveTaskViews(message) {
+      taskViews = message.state;
+      syncViewSelector();
+      if (message.session) {
+        viewSession = message.session;
+        const sameView = savedSearch.session === viewSession && savedSearch.activeId === taskViews.activeId;
+        applyViewControls(sameView ? savedSearch : savedControls());
+        return;
+      }
+      pendingViewChange = false;
+      viewDialog.removeAttribute('aria-busy');
+      if (message.apply) applyViewControls(savedControls());
+      else {
+        persistSearch();
+        syncViewActions();
+      }
+      if (!viewDialog.open) return;
+      if (dialogMode === 'create') viewDialog.close();
+      else openViewDialog('manage', dialogMode === 'rename' ? dialogView : undefined);
+    }
 
     function visibleForReorder() {
       let pattern;
@@ -2112,6 +2487,16 @@ export function createTaskBoardHtml(extensionVersion: string, hostLabel: string)
     }
     window.addEventListener('message', event => {
       const message = event.data;
+      if (message?.command === 'taskViews' && Array.isArray(message.state?.views)) {
+        receiveTaskViews(message);
+        return;
+      }
+      if (message?.command === 'taskViewError') {
+        pendingViewChange = false;
+        viewDialog.removeAttribute('aria-busy');
+        byId(viewDialog.open ? 'viewDialogError' : 'viewActionError').textContent = message.message;
+        return;
+      }
       if (!message || message.command !== 'render' || !Array.isArray(message.snapshots) ||
         !message.snapshots.every(isTaskSnapshot)) return;
       if (Array.isArray(message.customOrder) &&
@@ -2286,7 +2671,7 @@ export function createTaskBoardHtml(extensionVersion: string, hostLabel: string)
         // Preserve the last valid cards rather than showing unfiltered matches.
         return;
       }
-      if (!tasks.length) {
+      if (!tasks.length && !regexPattern && !query.trim() && selectedFilter === 'all' && !selectedTags.length) {
         if (lastRenderSignature === 'empty') return;
         lastRenderSignature = 'empty';
         list.innerHTML = '<section class="empty empty-state">' +
@@ -2486,9 +2871,19 @@ export function createTaskBoardHtml(extensionVersion: string, hostLabel: string)
           if (key && !tagsByKey.has(key)) tagsByKey.set(key, label);
         });
       });
-      const entries = Array.from(tagsByKey.entries()).sort((left, right) => left[1].localeCompare(right[1]));
-      selectedTags = selectedTags.filter(tag => tagsByKey.has(tag));
-      tagSummary?.setAttribute('aria-label', 'Tags' + (selectedTags.length ? ', ' + selectedTags.length + ' selected' : ''));
+      const entries = Array.from(tagsByKey, ([value, label]) => [value, label]);
+      for (const tag of selectedTags) {
+        if (!tagsByKey.has(tag)) entries.push([tag, tag + ' (unavailable)']);
+      }
+      entries.sort((left, right) => left[1].localeCompare(right[1]));
+      const count = selectedTags.length;
+      tagSummary.setAttribute('aria-label', 'Tags' + (count ? ', ' + count + ' selected' : ''));
+      const tagValue = tagSummary.querySelector('.dropdown-value');
+      if (tagValue) {
+        tagValue.textContent = count === 1 ? 'Tags: ' + (tagsByKey.get(selectedTags[0]) || selectedTags[0]) :
+          count ? 'Tags (' + count + ')' : 'Tags';
+        tagValue.title = selectedTags.map(tag => tagsByKey.get(tag) || tag).join(', ');
+      }
       const signature = JSON.stringify(entries);
       if (signature !== tagOptionsSignature) {
         const focused = document.activeElement;

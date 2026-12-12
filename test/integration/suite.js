@@ -116,6 +116,9 @@ function createEmbeddedWebviewHarness(html, initialState) {
         (this.id === 'tagPicker' && target?.id === 'clearTags');
     }
     focus() { this.focused = true; }
+    select() {}
+    showModal() { this.open = true; }
+    close() { this.open = false; this.listeners.get('close')?.(); }
   }
 
   const element = id => {
@@ -614,9 +617,11 @@ async function run() {
   embeddedWebview.send({ command: 'render', snapshots: tagSnapshots });
   embeddedWebview.selectTag(['test & smoke', 'second']);
   embeddedWebview.send({ command: 'render', snapshots: [taskSnapshot, untaggedTaskSnapshot] });
-  assert.match(embeddedWebview.list.innerHTML, /Validated task/);
-  assert.doesNotMatch(embeddedWebview.list.innerHTML, /Untagged task/);
-  assert.equal(embeddedWebview.tagFilter.querySelectorAll('input:checked').length, 1, 'Only vanished tags are deselected.');
+  assert.match(embeddedWebview.list.innerHTML, /No matching tasks/);
+  assert.match(embeddedWebview.tagFilter.innerHTML, /second \(unavailable\)/);
+  assert.equal(embeddedWebview.tagFilter.querySelectorAll('input:checked').length, 2, 'Refresh retains vanished tags.');
+  embeddedWebview.clearTags();
+  assert.match(embeddedWebview.list.innerHTML, /Untagged task/, 'The tag restriction can be cleared with zero matches.');
   embeddedWebview.send({ command: 'render', snapshots: [taskSnapshot, untaggedTaskSnapshot], warning: 'Some task providers could not be scanned.' });
   renderedTaskHtml = embeddedWebview.list.innerHTML;
   assert.equal(
@@ -682,6 +687,7 @@ async function run() {
   assert.equal(embeddedWebview.warningRegion.children.length, 0, 'A valid warning-free render should clear warnings.');
   embeddedWebview.send({ command: 'render', snapshots: [], warning: 'Discovery failed' });
   assert.equal(embeddedWebview.taskCount.textContent, 'Tasks unavailable', 'Failure without data must not report zero tasks.');
+  await testSavedTaskViews(html, taskSnapshot, untaggedTaskSnapshot);
 
   const failureReports = [];
   const failingBoard = Object.fromEntries(
@@ -722,6 +728,149 @@ async function run() {
     { message: 'The sidebar action could not be completed.', error: 'The selected task is no longer available. Refresh the view and try again.' },
     { message: 'The sidebar action could not be completed.', error: 'The sidebar sent an unsupported action.' }
   ]);
+}
+
+async function testSavedTaskViews(html, taskSnapshot, untaggedTaskSnapshot) {
+  const defaultControls = { query: '', regexEnabled: false, selectedFilter: 'all', selectedSort: 'name', selectedTags: [] };
+  const storage = new Map([['tasksSidebar.customTaskOrder', [untaggedTaskSnapshot.id, taskSnapshot.id]]]);
+  let writeFails = false;
+  const workspaceState = {
+    get: (key, fallback) => storage.get(key) ?? fallback,
+    update: async (key, value) => {
+      assert.equal(key, 'tasksSidebar.taskViews', 'View changes only write to their own workspace state key.');
+      if (writeFails) throw new Error('Storage unavailable');
+      storage.set(key, structuredClone(value));
+    }
+  };
+  const board = new extensionModule.TaskBoard({ workspaceState });
+  const provider = createWebviewHarness(board);
+  const ui = createEmbeddedWebviewHarness(html);
+  const click = id => ui.dropdown(id).listeners.get('click')();
+  const submit = () => ui.dropdown('viewForm').listeners.get('submit')({ preventDefault() {} });
+  const select = id => {
+    click('savedViewSummary');
+    ui.dropdown('viewOptions').listeners.get('click')({ target: { closest: () => ({ dataset: { viewId: id } }) } });
+  };
+  async function send(message = ui.postedMessages.at(-1)) {
+    await provider.send(message);
+    const reply = provider.postedMessages.at(-1);
+    ui.send(reply);
+    return reply;
+  }
+  for (const method of ['run', 'stop', 'restart', 'refresh', 'toggleExternalTasks', 'openTasksJson']) {
+    board[method] = () => assert.fail('Saved view actions must leave tasks and provider settings untouched.');
+  }
+  try {
+    const initial = await send();
+    assert.equal(initial.state.activeId, '');
+    ui.send({ command: 'render', snapshots: [{ ...taskSnapshot, lastOutcome: 'failed' }, untaggedTaskSnapshot],
+      customOrder: board.getCustomTaskOrder() });
+    ui.setSearch('^Valid');
+    ui.toggleRegex();
+    ui.setFilter('failed');
+    ui.setSort('custom');
+    ui.selectTag('test & smoke');
+    assert.equal(ui.dropdown('viewDirty').hidden, false);
+    assert.equal(ui.dropdown('viewChangeStatus').textContent, 'Unsaved changes');
+    click('savedViewSummary');
+    click('saveCurrentView');
+    assert.equal(ui.dropdown('viewDialog').open, true);
+    assert.match(ui.dropdown('viewReview').innerHTML, /test &amp; smoke/);
+    ui.dropdown('viewNameInput').value = '    ';
+    submit();
+    await send();
+    assert.equal(ui.dropdown('viewDialog').open, true);
+    assert.match(ui.dropdown('viewDialogError').textContent, /Enter a view name/);
+    ui.dropdown('viewNameInput').value = '  Failed checks  ';
+    submit();
+    const created = await send();
+    const [saved] = created.state.views;
+    assert.equal(saved.name, 'Failed checks');
+    assert.deepEqual(saved.controls, {
+      query: '^Valid', regexEnabled: true, selectedFilter: 'failed', selectedSort: 'custom', selectedTags: ['test & smoke']
+    });
+    assert.equal(ui.dropdown('viewDialog').open, false);
+    assert.equal(ui.dropdown('savedViewSummary').focused, true);
+    assert.equal(ui.dropdown('viewDirty').hidden, true);
+    assert.match(ui.list.innerHTML, /Validated task/);
+    const runningTask = { ...untaggedTaskSnapshot, isRunning: true, lifecycle: 'running', executionId: 'running-1' };
+    ui.send({ command: 'render', snapshots: [{ ...taskSnapshot, lastOutcome: 'success' }, runningTask],
+      customOrder: board.getCustomTaskOrder() });
+    assert.match(ui.list.innerHTML, /No matching tasks/, 'A successful retry drops out of a named Failed view.');
+
+    click('savedViewSummary');
+    ui.pressEscape();
+    assert.equal(ui.dropdown('savedViewPopover').hidden, true);
+    click('viewActionsSummary');
+    click('saveViewAs');
+    ui.dropdown('viewNameInput').value = ' failed CHECKS ';
+    submit();
+    await send();
+    assert.match(ui.dropdown('viewDialogError').textContent, /already exists/);
+    click('viewDialogBack');
+    ui.setSearch('temporary');
+    click('viewActionsSummary');
+    click('restoreViewControls');
+    assert.equal(ui.search.value, '^Valid');
+    assert.equal(ui.dropdown('viewDirty').hidden, true);
+    ui.setSearch('discard me');
+    select('');
+    await send();
+    assert.deepEqual(JSON.parse(JSON.stringify(ui.getState())), { ...defaultControls, session: initial.session, activeId: '' });
+    assert.match(ui.list.innerHTML, /data-execution-id="running-1"/, 'Switching views leaves the running execution in the snapshot.');
+    select(saved.id);
+    await send();
+    assert.equal(ui.search.value, '^Valid', 'Switching away discards temporary controls.');
+    assert.equal(ui.dropdown('sortValue').textContent, 'Sort: custom (drag)');
+    assert.equal(ui.dropdown('filterValue').textContent, 'Failed');
+    assert.equal(ui.regexToggle.getAttribute('aria-pressed'), 'true');
+    assert.equal(ui.tagFilter.querySelectorAll('input:checked').length, 1);
+    ui.setSearch('^Validated');
+    click('viewActionsSummary');
+    click('updateSavedView');
+    writeFails = true;
+    await send();
+    assert.equal(ui.dropdown('viewDirty').hidden, false, 'A failed write leaves edits in place.');
+    assert.equal((await board.getTaskViews()).views[0].controls.query, '^Valid');
+    writeFails = false;
+    click('viewActionsSummary');
+    click('updateSavedView');
+    await send();
+    assert.equal(ui.dropdown('viewDirty').hidden, true);
+    const reloaded = new extensionModule.TaskBoard({ workspaceState });
+    const isolated = new extensionModule.TaskBoard({ workspaceState: { get: (_key, fallback) => fallback } });
+    try {
+      assert.equal((await reloaded.getTaskViews()).activeId, saved.id);
+      assert.equal((await reloaded.getTaskViews()).views[0].controls.query, '^Validated');
+      assert.deepEqual(await isolated.getTaskViews(), { views: [], activeId: '' });
+      ui.setSearch('temporary after saving');
+      const newProvider = createWebviewHarness(reloaded);
+      const newUi = createEmbeddedWebviewHarness(html, ui.getState());
+      await newProvider.send({ command: 'ready' });
+      newUi.send(newProvider.postedMessages.at(-1));
+      assert.equal(newUi.search.value, '^Validated', 'Reloading restores the selected preset.');
+    } finally {
+      reloaded.dispose();
+      isolated.dispose();
+    }
+
+    click('savedViewSummary');
+    click('manageViews');
+    click('renameView');
+    ui.dropdown('viewNameInput').value = '  Checks  ';
+    submit();
+    await send();
+    assert.equal(ui.dropdown('viewName').textContent, 'Checks');
+    assert.equal(ui.search.value, 'temporary after saving', 'Renaming retains temporary controls.');
+    click('deleteView');
+    submit();
+    await send();
+    assert.equal(ui.dropdown('viewName').textContent, 'Default view');
+    assert.equal(ui.search.value, '');
+    assert.deepEqual(board.getCustomTaskOrder(), [untaggedTaskSnapshot.id, taskSnapshot.id]);
+  } finally {
+    board.dispose();
+  }
 }
 
 module.exports = {
