@@ -17,6 +17,6 @@ Remove credentials, tokens, environment-variable values, private file paths, cus
 
 Use the public [GitHub issue tracker](https://github.com/ClemensSchmitt/tasks-sidebar/issues) for bug reports.
 
-The current code documents WSL, Dev Containers, and Remote SSH as best effort, not certified support. Local Windows, macOS, and Linux are covered by the automated CI matrix on VS Code 1.85.0 and stable. See [Compatibility and remote behavior](README.md#compatibility-and-remote-behavior).
+The current code documents WSL, Dev Containers, and Remote SSH as best effort, not certified support. Local Windows, macOS, and Linux are covered by the automated CI matrix on VS Code 1.85.0 and stable. See [Compatibility and remote behavior](docs/manual/11-compatibility-remote.md).
 
 For security-sensitive reports, do not post exploit details or credentials in the issue tracker. No private security contact is published, so do not include sensitive information in an issue.
