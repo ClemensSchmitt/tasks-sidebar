@@ -52,7 +52,7 @@ In a saved workspace, also check the nested `tasks.tasks` array in the `.code-wo
 ## A global task is missing
 
 1. Open a local VS Code window. WSL, Remote SSH and Dev Containers cannot load the local Tasks Sidebar file.
-2. Run **Tasks: Open Global Tasks**. A **No Global Tasks file** warning refers to this personal file. You can still run existing workspace tasks.
+2. Run **Tasks: Open Global Tasks** to open or create your optional personal file. If it is absent, the board silently skips global tasks.
 3. Check for version `2.0.0`, a `tasks` array and unique labels. Save the file, select **All tasks**, clear the search and tag filters, then refresh.
 
 If a task appears but fails to launch, check workspace trust and any [input definitions or folder variables](13-global-tasks.md).
