@@ -3,7 +3,7 @@
 <p align="center">
   <a href="https://github.com/ClemensSchmitt/tasks-sidebar/releases/latest"><strong>Download the VSIX ↗</strong></a> &nbsp; · &nbsp;
   <a href="#quickstart">Quickstart</a> &nbsp; · &nbsp;
-  <a href="#board-tour">Board tour</a> &nbsp; · &nbsp;
+  <a href="#board-tour">Screenshot guides</a> &nbsp; · &nbsp;
   <a href="docs/manual/README.md">Handbook</a>
 </p>
 
@@ -54,32 +54,86 @@ Run **Verify web** to start both steps in order. Select **Tags → web** to see 
 
 ## Board tour
 
+Follow the numbered controls in each screenshot. Select an image for a closer look.
+
 <table>
 <tr>
 <td width="50%" valign="top">
 
-### Find a group of tasks
+### Create or edit a task
 
-<img src="docs/images/tags.png" width="410" alt="Dark board with web selected in the Tags menu and two matching tasks">
+<a href="docs/images/edit-tasks.png"><img src="docs/images/edit-tasks.png" width="410" alt="Toolbar plus (1), toolbar pencil (2) and task card pencil (3)"></a>
 
-Open **Tags** and select a tag. Each additional selection narrows the results. Combine **web** with the **Failed** filter to see which web checks need another run.
+1. Click **＋** to create a shell task. Choose a location if prompted, then enter a label and command.
+2. Use the **toolbar pencil** to open the folder’s `tasks.json`.
+3. Use the **card pencil** to jump to that task’s definition.
 
 </td>
 <td width="50%" valign="top">
 
-### Search by pattern
+### Run, stop or restart
 
-<img src="docs/images/search.png" width="410" alt="Light board showing Build web client and Check types matched by a regular expression">
+<a href="docs/images/run-controls.png"><img src="docs/images/run-controls.png" width="410" alt="Run on Build web client (1), Stop (2) and Restart (3) on API integration tests"></a>
 
-Turn on `.*` and enter `^(build|check)`. The pattern matches the start of a name, folder, group, provider or tag. Turn it off for plain text search.
+1. Click **▶** on **Build web client** to start it. Follow the output in Terminal.
+2. Click **■** on the running API test to stop that execution.
+3. To run it again instead, click **↻** on its card. The board requests a stop before starting a fresh run.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+### Filter by tags
+
+<a href="docs/images/tags.png"><img src="docs/images/tags.png" width="410" alt="Tags menu (1), selected web tag (2) and Clear tags (3)"></a>
+
+1. Open **Tags**.
+2. Select **web** to see both web tasks. Add **quality** to keep only **Check types**. A task must have every selected tag.
+3. Choose **Clear tags** to remove the tag filter.
+
+</td>
+<td width="50%" valign="top">
+
+### Search with regex
+
+<a href="docs/images/search.png"><img src="docs/images/search.png" width="410" alt="Regex toggle (1) and search field (2) matching Build web client and Check types"></a>
+
+1. Click `.*` to enable regular expressions.
+2. Enter `^(build|check)` to find names, folders, providers, groups or tags starting with either word. Matching ignores case.
+
+Click `.*` again to return to plain text search.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+### Reorder your cards
+
+<a href="docs/images/order.png"><img src="docs/images/order.png" width="410" alt="Custom sort (1) and Move up (2) on API integration tests"></a>
+
+1. Choose **Sort: custom (drag)**.
+2. Drag **API integration tests** above **Build web client**, or tab to its **↑ Move up** button and press **Enter**.
+
+Switch to **Sort: name**, then back to **custom**. Your workspace remembers the order without changing `tasks.json`.
+
+</td>
+<td width="50%" valign="top">
+
+### Retry a failed task
+
+<a href="docs/images/failed.png"><img src="docs/images/failed.png" width="410" alt="Failed filter (1), exit code 2 (2) and Restart (3) on Check types"></a>
+
+1. Choose **Failed** in the status filter.
+2. Read the exit code on the card. Open **Terminal** to find the error and fix its cause.
+3. Click **↻** to retry. Choose **All tasks** to see the card after it succeeds.
 
 </td>
 </tr>
 </table>
 
-### Keep your daily tasks together
-
-Drag a card to the top, or tab to **Move up** and press **Enter**. Switch to **Sort: elapsed** to find long runs. Choose **Sort: custom (drag)** to bring back your layout. The order stays in your workspace and leaves the task file untouched. [See the illustrated steps](docs/manual/05-search-filter-sort.md#sort-custom-drag).
+[More on search, sorting and keyboard controls](docs/manual/05-search-filter-sort.md)
 
 ### Read a run at a glance
 
