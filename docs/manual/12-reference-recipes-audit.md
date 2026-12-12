@@ -8,6 +8,7 @@ This chapter is the compact lookup layer for the Tasks Sidebar handbook. It also
 | --- | --- | --- | --- |
 | Tasks: Refresh | `tasksSidebar.refresh` | Re-runs discovery/reconciliation and republishes the board. | [Commands and tasks.json](07-commands-settings-tasks-json.md) |
 | Tasks: Open tasks.json | `tasksSidebar.openTasksJson` | Opens/creates the chosen workspace folder's task file. | [Commands and tasks.json](07-commands-settings-tasks-json.md) |
+| Tasks: Open Global Tasks | `tasksSidebar.openGlobalTasks` | Opens the shared local task file. | [Global tasks](13-global-tasks.md) |
 | Tasks: Create task | `tasksSidebar.createTask` | Appends a simple shell task after folder/label/command prompts. | [Commands and tasks.json](07-commands-settings-tasks-json.md) |
 | Tasks: Toggle external task providers | `tasksSidebar.toggleExternalTasks` | Toggles external-provider visibility at workspace scope. | [Discovery](02-discovery-providers-identities.md) |
 
@@ -15,20 +16,19 @@ This chapter is the compact lookup layer for the Tasks Sidebar handbook. It also
 
 | Setting | Type/default | Effect |
 | --- | --- | --- |
-| `tasksSidebar.includeExternalTasks` | Boolean / `false` | When false, only workspace-folder tasks are shown by default. When true, external providers may also appear. |
+| `tasksSidebar.includeExternalTasks` | Boolean / `false` | When false, folder, saved workspace and local global tasks are available. When true, external providers may also appear. |
 
 ## Board actions
 
 | Visible action | Scope | What Tasks Sidebar does | Important limit |
 | --- | --- | --- | --- |
 | Refresh | Board | Publishes current discovery/runtime state | Does not change task definitions |
-| Create task | Board/empty state | Creates simple shell task | Rewrites JSONC as normalized JSON |
-| Open tasks.json | Board/empty state/card | Opens selected workspace task file | Card edit is file-level, not exact JSON object |
-| Reset | Board view | Clears query/filter and restores name sort | Presentation-only |
+| Create task | Board/empty state | Creates simple shell task | Save pending edits first |
+| Open tasks.json | Board/empty state | Opens a folder task file | Use the card pencil for a specific definition |
 | Run | Task card | Executes current logical task | Duplicate live start is blocked |
 | Stop | Concrete live execution | Calls terminate on one TaskExecution | Confirmation still depends on VS Code events |
 | Restart | Task/live outcome | Safe stop-then-start or direct Run | Does not blindly overlap a live execution |
-| Edit task definition | Workspace task card | Opens owning tasks.json | External tasks have no guaranteed workspace file |
+| Edit task definition | Workspace or global card | Opens its definition | External tasks have no guaranteed workspace file |
 
 ## Runtime state reference
 
@@ -448,7 +448,7 @@ The audit explicitly looked for behavior likely to be omitted from normal user d
 - exact duplicate definitions vs same-name distinct definitions;
 - dependency-name ambiguity for duplicate labels within one folder;
 - unknown progress causing membership in Unknown/stale filter;
-- Create task accepting JSONC but destroying comments/formatting on rewrite;
+- Create task preserving JSONC comments and checking for pending edits;
 - board-level output/terminal semantics;
 - last-good snapshots after discovery failure;
 - active observation multiplicity during reload;
@@ -483,12 +483,12 @@ These are already represented by existing repository issues/procedures and are d
 
 The handbook set explicitly corrects or clarifies issues found during #40:
 
-1. the current published GitHub release is v0.0.6 rather than the stale v0.0.5 README wording;
+1. installation links to the latest published VSIX;
 2. search includes workspace-folder name;
 3. Unknown/stale filtering also includes unknown progress state;
-4. Create task normalizes JSONC to JSON;
+4. Create task preserves JSONC comments;
 5. external-provider toggle is not a board toolbar control;
-6. output/terminal actions are board-level;
+6. output and terminals are available through VS Code panels;
 7. same-name dependency resolution is label-limited;
 8. runtime execution ids are session-local;
 9. manual/remote/accessibility validation is not overstated.

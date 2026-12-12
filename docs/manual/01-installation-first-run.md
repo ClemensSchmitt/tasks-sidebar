@@ -10,9 +10,7 @@ The extension declares `extensionKind: ["workspace"]`. In a local workspace it r
 
 ## Install from a VSIX
 
-The current published GitHub release is **v0.0.6** and includes `tasks-sidebar-0.0.6.vsix`.
-
-1. Download the VSIX from the repository's v0.0.6 GitHub Release.
+1. Download the `.vsix` from the [latest GitHub release](https://github.com/ClemensSchmitt/tasks-sidebar/releases/latest).
 2. In VS Code open the Extensions view.
 3. Open the Extensions `...` menu.
 4. Choose **Install from VSIX...**.
@@ -20,7 +18,7 @@ The current published GitHub release is **v0.0.6** and includes `tasks-sidebar-0
 6. If VS Code asks for a reload, follow the prompt.
 7. Open the **Tasks** Activity Bar container.
 
-There is currently no Visual Studio Marketplace listing. Installation is therefore VSIX-based.
+Check the version beside **Tasks** against the [changelog](../../CHANGELOG.md) if a feature is missing.
 
 ### Upgrade or reinstall
 
@@ -35,20 +33,20 @@ Tasks Sidebar contributes an Activity Bar container titled **Tasks** and a webvi
 At the top of the board you will see:
 
 - **Tasks** — the board title.
-- **Version badge** — the loaded extension package version, for example `v0.0.6`.
+- **Version badge** — the loaded extension package version.
 - **Task count** — the number of distinct available task definitions, for example `0 tasks`, `1 task`, or `12 tasks`. The count is independent of the active search and filters.
 - **Refresh** — re-runs task discovery.
-- **Create task** — creates a simple workspace shell task.
+- **Create task** — creates a shell task in the chosen location.
 - **Open tasks.json** — opens the selected workspace folder's task file.
 
 Task output and terminals are accessed from VS Code's Output and Terminal panels; the Task Board has no buttons for these surfaces.
 
 Below the header:
 
-- **Search** searches task name, provider/source, group and workspace-folder name.
-- **Reset** clears search/filter choices and restores name sorting.
+- **Search** searches task name, provider/source, group, tag and workspace-folder name.
+- **Tags** requires every checked tag. Use **Clear tags** to remove this restriction.
 - **Filter** offers All, Running, Failed, Completed, Unknown / stale and External providers.
-- **Sort** offers name, status, elapsed time and folder.
+- **Sort** offers name, status, elapsed time, folder and custom order.
 
 The external-provider toggle is **not** a toolbar button. Use **Tasks: Toggle external task providers** from the Command Palette or change `tasksSidebar.includeExternalTasks`.
 
@@ -72,9 +70,11 @@ Create or edit `.vscode/tasks.json` in the workspace:
 
 Save the file. Saving a workspace `.vscode/tasks.json` triggers a refresh automatically. You can also choose **Tasks: Refresh** or the board's Refresh button.
 
-By default Tasks Sidebar shows only workspace tasks represented by VS Code as tasks scoped to a workspace folder. npm, extension, user and other external providers are opt-in. See [Task discovery, providers and identities](02-discovery-providers-identities.md).
+The board includes folder tasks, saved workspace tasks and [local global tasks](13-global-tasks.md). npm, extension, user and other external providers are opt-in. See [Task discovery, providers and identities](02-discovery-providers-identities.md).
 
 ## Understand a task card
+
+<img src="../images/board.png" width="410" alt="Four task cards showing a running test, a successful build, a failed check and a task with no history">
 
 A card can show:
 
@@ -113,7 +113,7 @@ Restart is safe stop-then-start behavior. It does not blindly launch another run
 
 ### No workspace
 
-With no workspace open and external providers disabled, the board reports that no workspace is open and asks you to open one.
+In local windows, [global tasks](13-global-tasks.md) can appear even without an open folder. Open a folder to use project tasks.
 
 ### Workspace with no tasks
 

@@ -1,8 +1,16 @@
 # Tasks Sidebar handbook
 
-This handbook is the detailed user guide and reference for Tasks Sidebar. It is organized so you can either read from installation through advanced workflows or jump directly to a precise behavior.
+[Project overview](../../README.md) · [Download VSIX](https://github.com/ClemensSchmitt/tasks-sidebar/releases/latest)
 
-## Start here
+| I want to… | Start here |
+| --- | --- |
+| Run my first command | [Install and run](01-installation-first-run.md) |
+| Find a failing test in a large workspace | [Tags, regex and sorting](05-search-filter-sort.md) |
+| Run checks in sequence | [Compound tasks](04-compound-tasks-dependencies.md) |
+| Reuse a command and prompt for arguments | [Global tasks and inputs](13-global-tasks.md) |
+| Understand a stuck run | [Recovery guide](09-troubleshooting.md) |
+
+## All chapters
 
 1. [Installation, first run and Task Board walkthrough](01-installation-first-run.md)
 2. [Task discovery, providers and identities](02-discovery-providers-identities.md)
@@ -16,6 +24,7 @@ This handbook is the detailed user guide and reference for Tasks Sidebar. It is 
 10. [Accessibility, keyboard and themes](10-accessibility.md)
 11. [Compatibility, remote hosts and reconnects](11-compatibility-remote.md)
 12. [Reference tables, recipes and edge-case audit](12-reference-recipes-audit.md)
+13. [Global tasks and interactive inputs](13-global-tasks.md)
 
 The [documentation coverage matrix](coverage-matrix.md) is the completeness checklist used to keep this handbook aligned with implementation and tests.
 

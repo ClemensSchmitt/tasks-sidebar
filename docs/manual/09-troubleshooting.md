@@ -41,7 +41,7 @@ This is not an error.
 
 If task snapshots exist but the current view produces none, the board says **No matching tasks**.
 
-Use Reset or clear/change search/filter.
+Clear the search, choose **All tasks** and use **Tags → Clear tags**.
 
 See [Search, filters and sorting](05-search-filter-sort.md).
 
@@ -134,7 +134,7 @@ The error message is:
 
 **The task could not be created. Check tasks.json permissions and JSON syntax.**
 
-If the file contains comments/custom formatting, also remember that successful Create task rewrites the document with normalized JSON and removes JSONC comments/trailing commas.
+Create task preserves JSONC comments. Save any pending edits before trying again.
 
 See [Commands, settings and tasks.json](07-commands-settings-tasks-json.md).
 
@@ -365,7 +365,7 @@ Include:
 - exact VS Code version;
 - operating system;
 - workspace host: local, WSL, Dev Container or Remote SSH;
-- board host label;
+- host information from diagnostics;
 - task provider/source;
 - single-root or multi-root;
 - steps to reproduce;

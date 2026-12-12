@@ -63,7 +63,8 @@ Examples:
 - Refresh tasks
 - Create task
 - Open tasks.json
-- Reset search and filters
+- Use Regular Expression
+- Clear tags
 - Filter tasks
 - Sort tasks
 

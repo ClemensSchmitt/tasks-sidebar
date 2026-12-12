@@ -8,10 +8,11 @@ This chapter documents every command and setting contributed by Tasks Sidebar an
 | --- | --- | --- |
 | Tasks: Refresh | `tasksSidebar.refresh` | Refresh discovery and publish a new board snapshot. |
 | Tasks: Open tasks.json | `tasksSidebar.openTasksJson` | Open/create the selected workspace folder's `.vscode/tasks.json`. |
-| Tasks: Create task | `tasksSidebar.createTask` | Append a simple shell task to the selected workspace task file. |
+| Tasks: Open Global Tasks | `tasksSidebar.openGlobalTasks` | Open or initialize the [global configuration](13-global-tasks.md). |
+| Tasks: Create task | `tasksSidebar.createTask` | Append a shell task to a folder, saved workspace or global file. |
 | Tasks: Toggle external task providers | `tasksSidebar.toggleExternalTasks` | Toggle `tasksSidebar.includeExternalTasks` at workspace scope. |
 
-All four commands are registered when the extension activates from the Task Board view.
+The extension registers all five commands on activation.
 
 The board also exposes buttons for Refresh, Open tasks.json and Create task. The external-provider toggle is Command Palette/setting based, not a board toolbar button.
 
@@ -22,7 +23,7 @@ The board also exposes buttons for Refresh, Open tasks.json and Create task. The
 Type: Boolean  
 Default: `false`
 
-When false, the board defaults to workspace-folder tasks from `.vscode/tasks.json`.
+Folder tasks, saved workspace tasks and local global tasks remain available with this setting off.
 
 When true, npm, user, extension and other external/provider tasks can also appear.
 
@@ -124,7 +125,7 @@ In a saved workspace, the Quick Pick offers **Entire Workspace**, with the activ
 
 **Entire Workspace** appends to the workspace file's `tasks.tasks` array. Choosing a folder appends to that folder's `.vscode/tasks.json`.
 
-An unsaved workspace offers folder targets only. With a single folder and no saved workspace file, that folder is used directly. With no targets, the extension shows **Open a workspace before creating a task.**
+Local windows also offer **Global (user)**. Unsaved workspaces omit **Entire Workspace**. A single available folder or global target is selected automatically. See [Global tasks](13-global-tasks.md) for file locations and input prompts.
 
 ### Steps 2–3: enter a label and shell command
 

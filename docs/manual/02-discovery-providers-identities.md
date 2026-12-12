@@ -1,18 +1,18 @@
 # Task discovery, providers and identities
 
-Tasks Sidebar does not maintain its own independent task registry. It asks Visual Studio Code for tasks and then applies a visibility and identity policy so the board remains predictable.
+Tasks Sidebar combines VS Code task discovery with its own [global tasks file](13-global-tasks.md) in local windows.
 
 ## Discovery source
 
 The extension uses `vscode.tasks.fetchTasks()`. The returned VS Code `Task` objects are the source for normal discovery.
 
-By default, Tasks Sidebar keeps only tasks that:
+By default, Tasks Sidebar keeps fetched tasks that:
 
 - have source `Workspace`;
 - are scoped to an actual workspace folder **or** to the active `.code-workspace` file;
 - have a non-empty name.
 
-This makes `.vscode/tasks.json` workspace tasks the default board content.
+Local global tasks remain visible even with external providers off.
 
 ## External provider mode
 
@@ -23,7 +23,7 @@ External tasks are opt-in through either:
 
 The setting is Boolean, defaults to `false`, and the toggle command updates it at workspace scope.
 
-When enabled, npm, extension, user and other task providers can appear. The **External providers** filter then selects tasks whose source is not `Workspace`.
+When enabled, npm, extension, user and other task providers can appear. The **External providers** filter excludes both Workspace and Tasks Sidebar global tasks.
 
 There is no dedicated board-toolbar toggle for this setting.
 

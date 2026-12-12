@@ -285,7 +285,7 @@ When reporting a remote problem, include:
 - remote extension-host version;
 - host class;
 - remote OS/distribution;
-- board host label;
+- host information from diagnostics;
 - workspace folder/provider;
 - exact warning;
 - candidate VSIX hash if testing a release;

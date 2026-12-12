@@ -4,6 +4,8 @@ The Task Board applies search, filter and sort locally to the latest task snapsh
 
 ## Search
 
+Try the [sample tasks](../../README.md#quickstart). Search for **web**, then choose **Tags → quality**. Only **Check types** remains. Clear the tag and search text before trying another filter.
+
 The search field performs a case-insensitive substring search across:
 
 - task name;
@@ -56,13 +58,13 @@ The third condition is broader than the label may suggest. A task that has never
 
 ### External providers
 
-Matches tasks whose source is not `Workspace`.
+Excludes Workspace tasks and Tasks Sidebar global tasks.
 
 This filter does not itself enable external-provider discovery. If `tasksSidebar.includeExternalTasks` is false, external tasks generally are not in the board snapshot to filter.
 
 ### Tags
 
-Open **Tags (all required)** and check one or more tags. Each checkbox can be toggled by mouse or with Space when focused. A task must contain **every** selected tag (AND), matched case-insensitively. Selecting `tag1` and `tag2` shows tasks with both, including tasks with additional tags; tasks with just one or no tags are excluded. With no tags selected, all tasks are eligible. Use **Clear tags** to remove the tag restriction.
+Open **Tags** and check one or more tags. Each checkbox can be toggled by mouse or with Space when focused. A task must contain **every** selected tag (AND), matched case-insensitively. Selecting `tag1` and `tag2` shows tasks with both, including tasks with additional tags; tasks with just one or no tags are excluded. With no tags selected, all tasks are eligible. Use **Clear tags** to remove the tag restriction.
 
 The tag filter is independent of the status filter and combines with search and sorting. It lists distinct tags from all discovered task snapshots, regardless of the current search/status/tag filters. Tags also appear as badges on their task cards.
 
@@ -114,6 +116,8 @@ Workspace-folder name sorts ascending. Tasks without a folder use an empty folde
 
 ### Sort: custom (drag)
 
+<img src="../images/order.png" width="410" alt="Build web client moved above API integration tests with custom sorting active">
+
 Choose **Sort: custom (drag)** or drag a visible task card to a new position.
 The task card also provides **Move up** and **Move down** keyboard buttons.
 Dragging automatically enables custom sorting. The order is saved in VS Code
@@ -149,7 +153,7 @@ latest task snapshots
    ↓
 search query
    ↓
-selected filter
+selected status or provider filter + all selected tags
    ↓
 selected sort + deterministic tie-breakers
    ↓
@@ -212,15 +216,9 @@ and advises changing search or filters.
 
 This filtered-empty state has `role="status"` so it can be surfaced by assistive technology.
 
-## Reset
+## Clear the view
 
-The Reset button:
-
-- clears the search query;
-- selects **All tasks**;
-- selects **Sort: name**;
-- rerenders the latest snapshots;
-- returns keyboard focus to the search field.
+Clear the search field, switch off regex, select **All tasks**, choose **Tags → Clear tags** and return to **Sort: name**. Your saved custom order stays available.
 
 ## Refresh effects
 
