@@ -40,6 +40,7 @@ async function testGlobalTasks({ execute = false } = {}) {
   const view = new TaskBoardView(extension.extensionUri, 'integration', 'local', board);
   board.attachView(view);
   const nativeEvents = [];
+  const startedProcesses = new Set();
   const terminalExits = [];
   const record = (kind, event) => {
     if (event.execution.task.source !== source) return;
@@ -51,7 +52,13 @@ async function testGlobalTasks({ execute = false } = {}) {
       name: terminal.name, exitStatus: terminal.exitStatus
     })),
     vscode.tasks.onDidStartTask(event => { record('task-start', event); board.started(event.execution); }),
-    vscode.tasks.onDidStartTaskProcess(event => { record('process-start', event); board.processStarted(event.execution); }),
+    vscode.tasks.onDidStartTaskProcess(event => {
+      if (event.execution.task.name === duplicateLabel && (!execute || event.execution.task.source === source)) {
+        startedProcesses.add(event.execution);
+      }
+      record('process-start', event);
+      board.processStarted(event.execution);
+    }),
     vscode.tasks.onDidEndTaskProcess(event => { record('process-end', event); board.processEnded(event.execution, event.exitCode); }),
     vscode.tasks.onDidEndTask(event => { record('task-end', event); board.ended(event.execution); })
   ];
@@ -128,9 +135,12 @@ async function testGlobalTasks({ execute = false } = {}) {
         await board.run(workspaceId);
         const execution = await waitFor(() => view.pending.find(task => task.id === workspaceId && task.isRunning),
           'workspace task to start');
+        const active = board.running.get(execution.executionId);
         try {
+          // A workspace card can appear before VS Code can terminate its process.
+          await waitFor(() => startedProcesses.has(active.execution), 'workspace task process to start');
           // The next refresh should measure from the active run while providers are blocked.
-          board.running.get(execution.executionId).startedAtMonotonic -= 5000;
+          active.startedAtMonotonic -= 5000;
           const fetchTasks = board.fetchTasksWithProviderFallback.bind(board);
           let releaseProviders;
           const gate = new Promise(resolve => { releaseProviders = resolve; });
@@ -152,8 +162,8 @@ async function testGlobalTasks({ execute = false } = {}) {
           }
         } finally {
           await board.stop(execution.executionId);
-          await waitFor(() => view.pending.find(task => task.id === workspaceId && !task.isRunning), 'workspace task to stop');
         }
+        await waitFor(() => view.pending.find(task => task.id === workspaceId && !task.isRunning), 'workspace task to stop');
         const original = await fs.readFile(globalPath, 'utf8');
         try {
           await fs.writeFile(globalPath, '{"version":', 'utf8');
@@ -193,12 +203,6 @@ async function testGlobalTasks({ execute = false } = {}) {
       normalizePath(await fs.realpath(process.env[testCwdVariable]))
     );
     const { id } = duplicate[0];
-    const startedProcesses = new Set();
-    subscriptions.push(vscode.tasks.onDidStartTaskProcess(event => {
-      if (event.execution.task.source === source && event.execution.task.name === duplicateLabel) {
-        startedProcesses.add(event.execution);
-      }
-    }));
     await board.run(id);
     const running = await waitFor(() => globals().find(task => task.id === id && task.isRunning), 'first global run');
     assert.equal(startedProcesses.size, 1, 'The run card must wait for VS Code to start its process.');
