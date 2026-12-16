@@ -15,7 +15,12 @@ concurrency:
 
 jobs:
   build:
-    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
+    if: >-
+      github.event_name != 'pull_request' || !github.event.pull_request.draft ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+       startsWith(github.head_ref, 'orca/') &&
+       (github.event.pull_request.user.login == 'clemens-homelab-orca-publisher[bot]' ||
+        github.event.pull_request.user.login == github.repository_owner))
     name: Build shared VSIX candidate
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -115,7 +120,12 @@ jobs:
   checks:
     name: CI checks
     needs: [build, compatibility]
-    if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
+    if: >-
+      always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+       startsWith(github.head_ref, 'orca/') &&
+       (github.event.pull_request.user.login == 'clemens-homelab-orca-publisher[bot]' ||
+        github.event.pull_request.user.login == github.repository_owner)))
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
