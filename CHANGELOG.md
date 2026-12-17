@@ -2,6 +2,11 @@
 
 This log follows the versions in the repository. Check [GitHub Releases](https://github.com/ClemensSchmitt/tasks-sidebar/releases) for published VSIX files. A version heading can appear here before its download is available.
 
+## 0.1.4
+
+- Save named task views with your search, regex mode, status, tags and sort order. Each workspace remembers your views and restores the last selected view when you reopen it (#111).
+- Skip missing optional global task files without showing a warning (#111).
+
 ## 0.1.3
 
 - Resolve `${input:id}` prompts and choices when launching global shell and process tasks (#108).
